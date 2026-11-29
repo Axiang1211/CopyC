@@ -18,7 +18,7 @@
 
 Copy 的發音很像馬來語的 **Kopi**（咖啡），所以它叫 CopyC，也是一杯在你需要時回應你的咖啡。
 
-> **CopyC 完全免費**，沒有廣告、付費版、會員或「啟用碼」。如果有人向你收費，或要你付款才能下載、啟用，那都不是我們，請不要付款。Windows 版請只從 [Microsoft Store](https://apps.microsoft.com/detail/9PGS1H8Z2N1P) 安裝；Mac 版請從[官網](https://www.copyc.app.dreamsworld.top/)或本頁的 [Releases](https://github.com/Axiang1211/CopyC/releases/latest) 下載。
+> **認明官方下載管道**：CopyC 沒有「啟用碼」，也不會透過其他人代售。如果有人在以下管道以外向你收費，或要你付款才能下載，那都不是我們，請不要付款。Windows 版請只從 [Microsoft Store](https://apps.microsoft.com/detail/9PGS1H8Z2N1P) 安裝；Mac 版請從[官網](https://www.copyc.app.dreamsworld.top/)或本頁的 [Releases](https://github.com/Axiang1211/CopyC/releases/latest) 下載。
 
 ## 2.0.0 新功能（Windows、Mac、Android 統一版本號）
 
@@ -88,7 +88,6 @@ Copy 的發音很像馬來語的 **Kopi**（咖啡），所以它叫 CopyC，也
 | macOS | [CopyC-macos-universal.dmg](https://github.com/Axiang1211/CopyC/releases/latest/download/CopyC-macos-universal.dmg) | macOS 11 以上，Apple Silicon 與 Intel 都可用 |
 | Android | Google Play 封閉測試中：[申請加入](https://forms.gle/ARTb5h1wf6FfARb48) | Android 8.0 以上 |
 
-免費、無廣告。
 
 ### 安裝
 **Windows：Microsoft Store**
@@ -200,7 +199,7 @@ Copy 的發音很像馬來語的 **Kopi**（咖啡），所以它叫 CopyC，也
 
 ## Give me a Kopi ☕
 
-CopyC 永遠免費、沒有廣告。如果它幫你少按了幾次 Ctrl+C，歡迎請我喝杯 Kopi，金額隨意：
+如果 CopyC 幫你少按了幾次 Ctrl+C，歡迎請我喝杯 Kopi，金額隨意：
 
 - **馬來西亞（MYR）**：到[官網的 Give me a Kopi](https://www.copyc.app.dreamsworld.top/#kopi) 用任何銀行 App 或電子錢包掃 DuitNow QR。
 - **其他地區**：透過 [GitHub Sponsors](https://github.com/sponsors/Axiang1211) 贊助。
@@ -218,8 +217,8 @@ CopyC 永遠免費、沒有廣告。如果它幫你少按了幾次 Ctrl+C，歡�
 **對方沒有馬上下載會怎樣？**
 經由 Google Drive 傳的檔案保留 24 小時，對方在這段時間內按「下載」即可；超過 24 小時會自動刪除，對方會看到「已過期」，需要的話再傳一次。同一個 Wi-Fi 直接傳的檔案沒有這個限制。
 
-**同步要付費嗎？需要什麼？**
-不用付費。只要每台裝置都裝 CopyC（電腦版 1.1.0 以上），並用同一個 Google 帳號登入。支援 Windows、macOS 電腦之間同步；Android 版正在 Google Play 封閉測試中，可以[申請加入](https://forms.gle/ARTb5h1wf6FfARb48)。iPhone 版還在開發。
+**同步需要什麼？**
+每台裝置都裝 CopyC（電腦版 1.1.0 以上），並用同一個 Google 帳號登入。支援 Windows、macOS 電腦之間同步；Android 版正在 Google Play 封閉測試中，可以[申請加入](https://forms.gle/ARTb5h1wf6FfARb48)。iPhone 版還在開發。
 
 **另一台電腦沒收到？**
 確認兩台都已登入同一個 Google 帳號、「同步」頁顯示「即時同步已連線」。即時同步只送給當下開著的電腦；沒開機的那台，之後可以在「歷史紀錄」找到（「備份歷史紀錄」要開著）。
@@ -233,8 +232,8 @@ CopyC 永遠免費、沒有廣告。如果它幫你少按了幾次 Ctrl+C，歡�
 **提示擋到我了怎麼辦？**
 提示不會攔截滑鼠點擊，可以直接點穿。也可以在右鍵選單改到游標旁或螢幕角落，或者縮短停留時間。
 
-**有人跟我收費，說是 CopyC 的付費版？**
-那不是我們。CopyC 沒有付費版，請不要付款，並從官網、GitHub 或 Microsoft Store 重新下載正版。
+**有人跟我收費，說要賣 CopyC 或「啟用碼」？**
+那不是我們。CopyC 沒有「啟用碼」，也不會透過其他人代售，請不要付款，並從官網、GitHub 或 Microsoft Store 重新下載正版。
 
 **有問題或建議？**
 歡迎到 [GitHub Issues](https://github.com/Axiang1211/CopyC/issues) 留言。
