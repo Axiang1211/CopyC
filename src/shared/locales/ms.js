@@ -284,6 +284,8 @@ export default {
   "sync.ble": "Hantar melalui Bluetooth",
   "sync.bleDesc": "Tanpa Wi-Fi, hantar teks dan fail kecil (hingga 1 MB, seperti tangkapan skrin) dengan telefon Android berdekatan melalui Bluetooth. Fail besar dihantar melalui Wi-Fi atau Google Drive",
   "sync.blePeers": "{0} telefon disambungkan melalui Bluetooth",
+  "sync.bleScanning": "Bluetooth: mencari telefon anda berdekatan",
+  "sync.bleNoAdapter": "Bluetooth: komputer ini tiada Bluetooth, atau ia dimatikan",
   "transfer.viaBle": "Bluetooth",
   "sync.lanPeers": "Rangkaian setempat: {0}",
   "sync.apply": "Terus masukkan ke papan keratan",

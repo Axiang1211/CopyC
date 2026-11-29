@@ -31,7 +31,8 @@ pub const LIMITS_MB: [u64; 7] = [100, 500, 1024, 5120, 20_480, 51_200, 204_800];
 /// 沒有通知時多久檢查一次 Drive。
 const REFRESH: Duration = Duration::from_secs(10 * 60);
 /// 裝置清單多久重新讀一次。
-const DEVICES_EVERY: Duration = Duration::from_secs(30 * 60);
+/// 其他裝置重灌或換成商店版後會換一個裝置 ID：常常更新，傳檔才不會送到舊的那份
+const DEVICES_EVERY: Duration = Duration::from_secs(5 * 60);
 /// 這台裝置的資料多久更新一次。
 const PUBLISH_EVERY: Duration = Duration::from_secs(6 * 3600);
 /// 「收到的檔案」裡過期的項目再留這麼久（讓使用者看得到「已過期」）。

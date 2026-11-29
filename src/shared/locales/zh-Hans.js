@@ -284,6 +284,8 @@ export default {
   "sync.ble": "蓝牙互传",
   "sync.bleDesc": "没有 Wi-Fi 时，用蓝牙和附近的 Android 手机互传文字与小文件（1 MB 以内，例如截图）；大文件会走 Wi-Fi 或 Google Drive",
   "sync.blePeers": "已用蓝牙连上 {0} 台手机",
+  "sync.bleScanning": "蓝牙：正在找附近的手机",
+  "sync.bleNoAdapter": "蓝牙：这台电脑没有蓝牙，或蓝牙已关闭",
   "transfer.viaBle": "蓝牙",
   "sync.lanPeers": "局域网：{0} 台",
   "sync.apply": "直接放进剪贴板",

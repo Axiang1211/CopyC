@@ -37,7 +37,8 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(4);
 const EMIT_EVERY: Duration = Duration::from_millis(300);
 const KEEP_ITEMS: usize = 100;
 const REFRESH: Duration = Duration::from_secs(10 * 60);
-const DEVICES_EVERY: Duration = Duration::from_secs(30 * 60);
+/// 電腦重灌或換成商店版後會換一個裝置 ID：常常更新，傳檔才不會送到舊的那份
+const DEVICES_EVERY: Duration = Duration::from_secs(5 * 60);
 const PUBLISH_EVERY: Duration = Duration::from_secs(6 * 3600);
 const INBOX_FILE: &str = "inbox.json";
 const INBOX_KEEP_AFTER: u64 = 24 * 3600 * 1000;

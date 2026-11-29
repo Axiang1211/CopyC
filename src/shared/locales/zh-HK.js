@@ -285,6 +285,8 @@ export default {
   'sync.ble': "藍牙互傳",
   'sync.bleDesc': "冇 Wi-Fi 嘅時候，用藍牙同附近嘅 Android 手機互傳文字同細檔案（1 MB 以內，例如截圖）；大檔案會經 Wi-Fi 或者 Google Drive",
   'sync.blePeers': "已經用藍牙連住 {0} 部手機",
+  "sync.bleScanning": "藍牙：搵緊附近嘅手機",
+  "sync.bleNoAdapter": "藍牙：呢部電腦冇藍牙，或者藍牙閂咗",
   'transfer.viaBle': "藍牙",
   'sync.lanPeers': '區域網絡：{0} 部',
   'sync.apply': '直接放入剪貼簿',

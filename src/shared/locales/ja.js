@@ -284,6 +284,8 @@ export default {
   "sync.ble": "Bluetooth で送る",
   "sync.bleDesc": "Wi-Fi がないときは、近くの Android スマホと Bluetooth でテキストや小さなファイル（1 MB まで、スクリーンショットなど）を送り合います。大きなファイルは Wi-Fi か Google Drive で送ります",
   "sync.blePeers": "Bluetooth でスマホ {0} 台に接続中",
+  "sync.bleScanning": "Bluetooth：近くのスマホを探しています",
+  "sync.bleNoAdapter": "Bluetooth：このパソコンに Bluetooth がないか、オフになっています",
   "transfer.viaBle": "Bluetooth",
   "sync.lanPeers": "ローカルネットワーク：{0} 台",
   "sync.apply": "クリップボードに直接入れる",

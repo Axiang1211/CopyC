@@ -588,7 +588,24 @@ pub async fn read_devices(drive: &Drive<'_>, files: &[File], key: &Key, me: &str
             out.push(d);
         }
     }
+    let mut out = newest_per_computer(out);
     out.sort_by(|a, b| a.name.cmp(&b.name).then(a.id.cmp(&b.id)));
+    out
+}
+
+/// 同一台電腦重灌、或從官網版換成商店版後，會留下好幾份同名的裝置資料（裝置 ID 不同）。
+/// 只留最近更新的那份，不然傳檔可能送到已經不存在的舊安裝，對方永遠收不到。
+/// 電腦名稱在同一個帳號裡是唯一的；手機的名稱是型號，兩支同型號的手機是不同裝置，不合併。
+pub fn newest_per_computer(list: Vec<DeviceInfo>) -> Vec<DeviceInfo> {
+    let mut out: Vec<DeviceInfo> = Vec::new();
+    for d in list {
+        let computer = matches!(d.platform.as_str(), "windows" | "macos" | "linux");
+        match out.iter_mut().find(|o| computer && o.name == d.name && o.platform == d.platform) {
+            Some(o) if d.seen > o.seen => *o = d,
+            Some(_) => {}
+            None => out.push(d),
+        }
+    }
     out
 }
 
@@ -635,6 +652,20 @@ pub fn expired_files(files: &[File], now: u64) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn old_installs_of_a_computer_are_hidden_but_same_model_phones_are_kept() {
+        let d = |id: &str, name: &str, platform: &str, seen: u64| DeviceInfo { v: 1, id: id.into(), name: name.into(), platform: platform.into(), caps: 3, seen };
+        let got = newest_per_computer(vec![
+            d("old", "ACER-LAPTOP", "windows", 100),
+            d("new", "ACER-LAPTOP", "windows", 200),
+            d("p1", "21081111RG", "android", 50),
+            d("p2", "21081111RG", "android", 60),
+            d("mac", "ACER-LAPTOP", "macos", 10),
+        ]);
+        let ids: Vec<_> = got.iter().map(|d| d.id.as_str()).collect();
+        assert_eq!(ids, ["new", "p1", "p2", "mac"]);
+    }
 
     #[test]
     fn frames_decode_in_order_and_resend_identically() {

@@ -1177,6 +1177,8 @@ function renderCloud() {
     if (settings.cloudLive) parts.push(t(cloud.live === 'on' ? 'sync.liveOn' : 'sync.liveConnecting'));
     if (settings.cloudLive && settings.cloudLan && cloud.lanPeers) parts.push(t('sync.lanPeers', cloud.lanPeers));
     if (settings.cloudBle && cloud.blePeers) parts.push(t('sync.blePeers', cloud.blePeers));
+    else if (settings.cloudBle && cloud.bleState === 'scanning') parts.push(t('sync.bleScanning'));
+    else if (settings.cloudBle && cloud.bleState === 'noAdapter') parts.push(t('sync.bleNoAdapter'));
     if (cloud.syncing) parts.push(t('sync.syncing'));
     else if (settings.cloudBackup && cloud.lastSync) parts.push(t('sync.lastSync', timeAgo(cloud.lastSync)));
     const dot = document.createElement('span');

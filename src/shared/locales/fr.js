@@ -284,6 +284,8 @@ export default {
   "sync.ble": "Envoi par Bluetooth",
   "sync.bleDesc": "Sans Wi-Fi, échangez du texte et de petits fichiers (jusqu’à 1 Mo, comme des captures) avec un téléphone Android proche par Bluetooth. Les gros fichiers passent par le Wi-Fi ou Google Drive",
   "sync.blePeers": "Connecté à {0} téléphone(s) par Bluetooth",
+  "sync.bleScanning": "Bluetooth : recherche de votre téléphone à proximité",
+  "sync.bleNoAdapter": "Bluetooth : cet ordinateur n’a pas de Bluetooth, ou il est désactivé",
   "transfer.viaBle": "Bluetooth",
   "sync.lanPeers": "Réseau local : {0}",
   "sync.apply": "Mettre dans le presse-papiers",

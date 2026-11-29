@@ -145,6 +145,7 @@ pub struct Status {
     lan_peers: usize,
     /// 用藍牙連著幾支手機
     ble_peers: usize,
+    ble_state: ble::BleState,
     error: Option<CloudError>,
 }
 
@@ -233,6 +234,7 @@ impl Cloud {
             live: rt.live,
             lan_peers: self.lan.count(),
             ble_peers: self.ble.peers().len(),
+            ble_state: *self.ble.state.lock(),
             error: rt.error,
         }
     }

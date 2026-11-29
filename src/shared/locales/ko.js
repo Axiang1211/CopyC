@@ -284,6 +284,8 @@ export default {
   "sync.ble": "블루투스로 보내기",
   "sync.bleDesc": "Wi-Fi가 없을 때 근처 Android 휴대폰과 블루투스로 텍스트와 작은 파일(1MB 이하, 스크린샷 등)을 주고받습니다. 큰 파일은 Wi-Fi나 Google Drive로 보냅니다",
   "sync.blePeers": "블루투스로 휴대폰 {0}대에 연결됨",
+  "sync.bleScanning": "블루투스: 근처 휴대폰을 찾는 중",
+  "sync.bleNoAdapter": "블루투스: 이 컴퓨터에 블루투스가 없거나 꺼져 있습니다",
   "transfer.viaBle": "블루투스",
   "sync.lanPeers": "로컬 네트워크: {0}대",
   "sync.apply": "클립보드에 바로 넣기",

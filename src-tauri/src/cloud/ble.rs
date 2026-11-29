@@ -51,8 +51,22 @@ struct Link {
     tx: mpsc::UnboundedSender<Outgoing>,
 }
 
+/// 藍牙現在的狀態（給同步頁顯示）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum BleState {
+    /// 沒開、沒登入，或帳號裡沒有 Android 手機
+    #[default]
+    Off,
+    /// 這台電腦沒有藍牙，或藍牙關著
+    NoAdapter,
+    /// 正在找附近的手機
+    Scanning,
+}
+
 #[derive(Default)]
 pub struct Ble {
+    pub state: Mutex<BleState>,
     links: Mutex<HashMap<String, Link>>,
     /// 正在連線（或已連上）的藍牙裝置，避免同一支手機連兩次
     busy: Mutex<HashSet<PeripheralId>>,
@@ -117,6 +131,8 @@ pub async fn run(app: AppHandle) {
         if enabled(&cloud) {
             if let Err(e) = serve(&app, &cloud).await {
                 eprintln!("copyc: 藍牙互傳暫停：{e}");
+                *cloud.ble.state.lock() = BleState::NoAdapter;
+                cloud.changed();
             }
             clear(&app, &cloud);
             tokio::select! {
@@ -125,6 +141,9 @@ pub async fn run(app: AppHandle) {
             }
         } else {
             clear(&app, &cloud);
+            if std::mem::take(&mut *cloud.ble.state.lock()) != BleState::Off {
+                cloud.changed();
+            }
             tokio::select! {
                 _ = tokio::time::sleep(RETRY) => {}
                 _ = config.changed() => {}
@@ -154,6 +173,8 @@ async fn serve(app: &AppHandle, cloud: &Cloud) -> Result<(), String> {
     let mut events = central.events().await.map_err(|e| e.to_string())?;
     // 不用服務過濾：手機把服務 UUID 放在掃描回應、暗號放在廣播本身，過濾會把廣播濾掉
     central.start_scan(ScanFilter::default()).await.map_err(|e| e.to_string())?;
+    *cloud.ble.state.lock() = BleState::Scanning;
+    cloud.changed();
     let mut tick = tokio::time::interval(RETRY);
     loop {
         let event = tokio::select! {
@@ -263,6 +284,7 @@ async fn link(app: &AppHandle, key: &Key, p: &Peripheral) -> Result<(), String> 
                     cloud.ble.links.lock().insert(id.clone(), Link { name, tx: out_tx.clone() });
                     peer_id = Some(id);
                     let _ = app.emit("transfer:changed", ());
+                    cloud.changed();
                 }
                 Some(Msg::Clip { wire }) => {
                     relay::receive(app, &cloud, key, &wire, Some(Duration::from_millis(ble_proto::MAX_AGE_MS)));
@@ -284,6 +306,7 @@ async fn link(app: &AppHandle, key: &Key, p: &Peripheral) -> Result<(), String> 
     if let Some(id) = peer_id {
         cloud.ble.links.lock().remove(&id);
         let _ = app.emit("transfer:changed", ());
+        cloud.changed();
     }
     Ok(())
 }

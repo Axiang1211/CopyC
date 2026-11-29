@@ -59,6 +59,8 @@ object BleServer {
   private val mtus = ConcurrentHashMap<String, Int>()
   private val queues = ConcurrentHashMap<String, ArrayDeque<ByteArray>>()
   private val busy = ConcurrentHashMap<String, Boolean>()
+  // 「長寫入」（一次寫入超過一個藍牙封包，Windows 會分段送）：先收集，執行時再整塊交給 Rust
+  private val prepared = ConcurrentHashMap<String, java.io.ByteArrayOutputStream>()
   private val main = Handler(Looper.getMainLooper())
 
   fun permissions(): Array<String> =
@@ -124,6 +126,7 @@ object BleServer {
     mtus.clear()
     queues.clear()
     busy.clear()
+    prepared.clear()
   }
 
   /** Rust 交來要送給 `address` 的一塊；依序送，一次一塊（送完 onNotificationSent 再送下一塊）。 */
@@ -179,6 +182,7 @@ object BleServer {
         mtus.remove(address)
         queues.remove(address)
         busy.remove(address)
+        prepared.remove(address)
         safeEvent(DISCONNECTED, address, 0, null)
       }
     }
@@ -202,8 +206,29 @@ object BleServer {
       device: BluetoothDevice, requestId: Int, characteristic: BluetoothGattCharacteristic,
       preparedWrite: Boolean, responseNeeded: Boolean, offset: Int, value: ByteArray?,
     ) {
+      if (preparedWrite) {
+        // 長寫入的一段：回覆時要把收到的內容原樣帶回去（對方會核對），等 onExecuteWrite 再交出整塊
+        if (characteristic.uuid == RX && value != null) {
+          val buf = prepared.getOrPut(device.address) { java.io.ByteArrayOutputStream() }
+          synchronized(buf) {
+            if (offset == 0) buf.reset()
+            buf.write(value)
+          }
+        }
+        if (responseNeeded) server?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, value)
+        return
+      }
       if (responseNeeded) server?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, null)
       if (characteristic.uuid == RX && value != null) safeEvent(DATA, device.address, 0, value)
+    }
+
+    override fun onExecuteWrite(device: BluetoothDevice, requestId: Int, execute: Boolean) {
+      val buf = prepared.remove(device.address)
+      server?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, 0, null)
+      if (execute && buf != null) {
+        val data = synchronized(buf) { buf.toByteArray() }
+        if (data.isNotEmpty()) safeEvent(DATA, device.address, 0, data)
+      }
     }
 
     override fun onNotificationSent(device: BluetoothDevice, status: Int) {
