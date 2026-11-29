@@ -16,6 +16,6 @@
   "bundle": {
     "active": true,
     "icon": ["../../src-tauri/icons/icon.png"],
-    "android": { "minSdkVersion": 26 }
+    "android": { "minSdkVersion": 26, "versionCode": 1003001 }
   }
 }
