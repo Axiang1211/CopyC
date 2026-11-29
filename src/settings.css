@@ -273,6 +273,51 @@ body[data-platform="macos"] .island {
 .status.is-paused .status-dot::after {
   animation: none;
 }
+/* 「守護中」上方的小小「重新整理」 */
+.refresh {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px 0 9px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--on-ink-2);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 160ms ease, color 160ms ease;
+}
+.refresh:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #e7f5ef;
+}
+.refresh svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.refresh.is-spinning svg {
+  animation: refresh-spin 800ms linear infinite;
+}
+@keyframes refresh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .refresh.is-spinning svg {
+    animation-duration: 2.4s;
+  }
+}
+
 .version {
   padding: 0 14px;
   font-size: 11.5px;

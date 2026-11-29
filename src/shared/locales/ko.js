@@ -47,6 +47,7 @@ export default {
   "nav.focus": "방해 금지",
   "nav.general": "일반",
   "status.on": "감지 중",
+  "status.refresh": "새로 고침",
   "status.paused": "일시 중지됨",
   "status.hintPause": "클릭하여 일시 중지",
   "status.hintResume": "클릭하여 재개",

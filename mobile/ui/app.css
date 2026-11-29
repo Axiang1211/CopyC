@@ -65,6 +65,9 @@
 * {
   box-sizing: border-box;
 }
+html {
+  overscroll-behavior-y: contain; /* 下拉重新整理由 App 自己處理 */
+}
 html,
 body {
   margin: 0;
@@ -1095,4 +1098,45 @@ body.signed .toast {
 }
 .name-input:focus {
   border-color: var(--brand);
+}
+
+/* ---------------- 下拉重新整理 ---------------- */
+
+.ptr {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + 8px);
+  left: 50%;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-left: -20px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--brand);
+  opacity: 0;
+  transform: translateY(-56px);
+  pointer-events: none;
+}
+.ptr.is-back {
+  transition: transform 260ms ease, opacity 200ms ease;
+}
+.ptr svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ptr.is-spinning svg {
+  animation: ptr-spin 800ms linear infinite;
+}
+@keyframes ptr-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }

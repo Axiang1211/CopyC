@@ -196,6 +196,23 @@ $$('input.switch[data-setting]').forEach((el) =>
 
 $('#status-toggle').addEventListener('click', () => set('paused', !settings.paused));
 
+/* ---------------- 重新整理（左下角「守護中」上方） ---------------- */
+
+// 重新讀取畫面上的資料；登入時也請背景馬上找附近的裝置、重讀裝置清單與收件匣、斷線就重連
+$('#refresh').addEventListener('click', async () => {
+  const btn = $('#refresh');
+  if (btn.classList.contains('is-spinning')) return;
+  btn.classList.add('is-spinning');
+  const started = Date.now();
+  await invoke('cloud_refresh').catch(() => {});
+  await Promise.all([refreshOverview(), refreshCloud(), refreshTransfer(), refreshRemote(), refreshAutostart(), loadHistory({ keep: true })].map((p) => Promise.resolve(p).catch(() => {})));
+  // 背景的檢查需要一點時間：至少轉 1.2 秒，之後再讀一次結果
+  setTimeout(async () => {
+    await Promise.all([refreshCloud(), refreshTransfer()].map((p) => p.catch(() => {})));
+    btn.classList.remove('is-spinning');
+  }, Math.max(0, 1200 - (Date.now() - started)) + 600);
+});
+
 /* ---------------- 裝置名稱（同步頁） ---------------- */
 
 // 空白＝用系統的電腦名稱（顯示在提示文字裡）。按 Enter 或離開欄位時儲存。

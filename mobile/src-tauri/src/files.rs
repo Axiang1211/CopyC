@@ -641,6 +641,15 @@ fn inbox_out(app: &AppHandle) -> Vec<InboxOut> {
     list
 }
 
+/// 下拉重新整理：重新發布這支手機、重讀裝置清單，並馬上檢查收件匣。
+pub fn refresh(app: &AppHandle) {
+    let files = app.state::<Files>();
+    *files.published.lock() = None;
+    *files.devices_at.lock() = None;
+    *files.refreshed.lock() = None;
+    files.wake.notify_one();
+}
+
 /// 裝置名稱改了：馬上重新發布這支手機的裝置資料。
 pub fn republish(app: &AppHandle) {
     let files = app.state::<Files>();

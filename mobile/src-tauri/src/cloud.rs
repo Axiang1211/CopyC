@@ -197,6 +197,8 @@ pub struct Cloud {
     pub(crate) lan: lan_proto::Lan,
     /// 區域網路直傳的開關或登入狀態變了
     pub(crate) lan_wake: Notify,
+    /// 「重新整理」：區域網路馬上廣播並請大家回應
+    pub(crate) lan_now: Notify,
 }
 
 impl Cloud {
@@ -246,6 +248,7 @@ impl Cloud {
             foreground: AtomicBool::new(true),
             lan: lan_proto::Lan::default(),
             lan_wake: Notify::new(),
+            lan_now: Notify::new(),
             dir,
         }
     }
@@ -283,6 +286,18 @@ impl Cloud {
 
     fn set_error(&self, error: Option<CloudError>) {
         *self.error.lock() = error;
+        self.changed();
+    }
+
+    /// 下拉重新整理：確認即時同步連線還活著（斷了就馬上重連）、馬上重新找同一個網路裡的電腦、
+    /// 重新發布這支手機並重讀裝置清單與收件匣。
+    pub fn refresh(&self) {
+        if !self.signed_in() {
+            return;
+        }
+        self.wake.notify_one();
+        self.lan_now.notify_one();
+        crate::files::refresh(&self.app);
         self.changed();
     }
 

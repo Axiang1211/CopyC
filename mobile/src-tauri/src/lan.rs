@@ -69,6 +69,11 @@ async fn serve(app: &AppHandle, cloud: &Cloud) -> io::Result<()> {
                     cloud.changed();
                 }
             }
+            _ = cloud.lan_now.notified() => {
+                // 下拉重新整理：馬上廣播，並請同一個網路裡的電腦回應
+                me.name = cloud.name();
+                broadcast(&udp, cloud, &me, true).await;
+            }
             got = udp.recv_from(&mut buf) => {
                 let Ok((n, from)) = got else { continue };
                 let Some(key) = cloud.key.lock().clone() else { continue };

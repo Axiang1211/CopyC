@@ -99,6 +99,13 @@ impl Remote {
         self.devices.lock().clone()
     }
 
+    /// 「重新整理」：重新發布這台電腦、重讀裝置清單，並馬上檢查收件匣。
+    pub fn refresh(&self) {
+        *self.published.lock() = None;
+        *self.devices_at.lock() = None;
+        self.wake.notify_one();
+    }
+
     /// 偏好設定打開時：太久沒檢查就馬上檢查一次。
     pub fn poke(&self) {
         if self.refreshed.lock().is_none_or(|t| t.elapsed() > Duration::from_secs(60)) {

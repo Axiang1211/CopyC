@@ -47,6 +47,7 @@ export default {
   "nav.focus": "通知を制限",
   "nav.general": "一般",
   "status.on": "監視中",
+  "status.refresh": "更新",
   "status.paused": "一時停止中",
   "status.hintPause": "クリックして一時停止",
   "status.hintResume": "クリックして再開",

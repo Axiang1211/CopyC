@@ -47,6 +47,7 @@ export default {
   "nav.focus": "Ne pas déranger",
   "nav.general": "Général",
   "status.on": "Actif",
+  "status.refresh": "Actualiser",
   "status.paused": "En pause",
   "status.hintPause": "Cliquer pour suspendre",
   "status.hintResume": "Cliquer pour reprendre",

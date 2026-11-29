@@ -47,6 +47,7 @@ export default {
   "nav.focus": "勿扰模式",
   "nav.general": "常规",
   "status.on": "守护中",
+  "status.refresh": "刷新",
   "status.paused": "已暂停",
   "status.hintPause": "点击暂停",
   "status.hintResume": "点击恢复",

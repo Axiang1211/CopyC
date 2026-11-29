@@ -47,6 +47,7 @@ export default {
   "nav.focus": "Jangan ganggu",
   "nav.general": "Umum",
   "status.on": "Aktif",
+  "status.refresh": "Muat semula",
   "status.paused": "Dijeda",
   "status.hintPause": "Klik untuk jeda",
   "status.hintResume": "Klik untuk sambung",

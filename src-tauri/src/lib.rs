@@ -56,6 +56,7 @@ pub fn run() {
             commands::cloud_sign_in,
             commands::cloud_sign_out,
             commands::cloud_sync_now,
+            commands::cloud_refresh,
             commands::cloud_delete_all,
             commands::remote_data,
             commands::open_notice,

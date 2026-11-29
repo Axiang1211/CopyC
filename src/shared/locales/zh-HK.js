@@ -48,6 +48,7 @@ export default {
   'nav.focus': '勿擾模式',
   'nav.general': '一般',
   'status.on': '守護緊',
+  "status.refresh": "重新整理",
   'status.paused': '暫停咗',
   'status.hintPause': '撳一下暫停',
   'status.hintResume': '撳一下恢復',

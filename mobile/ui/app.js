@@ -279,6 +279,71 @@ async function refresh() {
   nameInput.addEventListener('blur', save);
 }
 
+/* ---------------- 下拉重新整理（在頁面最上方往下拉） ---------------- */
+
+{
+  const ptr = $('#ptr');
+  const svg = ptr.querySelector('svg');
+  const PULL = 72; // 拉超過這個距離放開就重新整理
+  let startY = null;
+  let pull = 0;
+  let busy = false;
+  const place = (y, back) => {
+    ptr.classList.toggle('is-back', back);
+    ptr.style.transform = `translateY(${y - 8}px)`;
+    ptr.style.opacity = String(Math.min(1, y / PULL));
+  };
+  addEventListener('touchstart', (e) => {
+    // 只在頁面最上方、沒有打開語言選單、不是在輸入框裡時才開始
+    if (busy || scrollY > 0 || e.touches.length !== 1 || document.body.classList.contains('sheet-open')) return;
+    if (e.target.closest('input, textarea, select, .chips')) return;
+    startY = e.touches[0].clientY;
+    pull = 0;
+  }, { passive: true });
+  addEventListener('touchmove', (e) => {
+    if (startY == null) return;
+    const dy = e.touches[0].clientY - startY;
+    if (dy <= 0 || scrollY > 0) {
+      if (pull) place(0, true);
+      pull = 0;
+      return;
+    }
+    pull = Math.min(110, dy * 0.5);
+    place(pull, false);
+    svg.style.transform = `rotate(${pull * 4}deg)`;
+  }, { passive: true });
+  addEventListener('touchend', async () => {
+    if (startY == null) return;
+    startY = null;
+    if (pull < PULL) {
+      place(0, true);
+      pull = 0;
+      return;
+    }
+    busy = true;
+    pull = 0;
+    svg.style.transform = '';
+    place(PULL, true);
+    ptr.classList.add('is-spinning');
+    await pullRefresh();
+    ptr.classList.remove('is-spinning');
+    place(0, true);
+    busy = false;
+  });
+}
+
+/** 重新讀取：連線、附近的電腦、裝置清單、收件匣與目前這一頁的資料。 */
+async function pullRefresh() {
+  const started = Date.now();
+  await invoke('refresh_all').catch(() => {});
+  const tab = TABS.find((t) => !$(`#panel-${t}`).hidden);
+  if (tab === 'history') histLoadedAt = 0;
+  await Promise.all([refresh(), refreshFiles(), tab === 'history' ? loadHistory(true) : null].map((p) => Promise.resolve(p).catch(() => {})));
+  // 背景的檢查需要一點時間：至少轉一秒，之後再讀一次結果
+  await new Promise((r) => setTimeout(r, Math.max(0, 1000 - (Date.now() - started)) + 500));
+  await Promise.all([refresh(), refreshFiles()].map((p) => Promise.resolve(p).catch(() => {})));
+}
+
 function savePrefs() {
   invoke('set_prefs', {
     prefs: {

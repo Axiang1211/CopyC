@@ -188,6 +188,12 @@ pub fn cloud_sync_now(cloud: tauri::State<'_, Cloud>) {
     cloud.sync_now();
 }
 
+/// 偏好設定左下角的「重新整理」。
+#[tauri::command]
+pub fn cloud_refresh(cloud: tauri::State<'_, Cloud>) {
+    cloud.refresh();
+}
+
 /// 刪除 Google Drive 裡 CopyC 的所有資料並登出。
 #[tauri::command]
 pub async fn cloud_delete_all(app: AppHandle) -> Result<(), CloudError> {

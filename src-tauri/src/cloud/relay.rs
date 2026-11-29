@@ -48,6 +48,7 @@ pub async fn run(app: AppHandle) {
         }
         tokio::select! {
             _ = tokio::time::sleep(wait) => {}
+            _ = cloud.relay_now.notified() => {}
             r = config.changed() => if r.is_err() { return },
         }
     }

@@ -171,6 +171,10 @@ pub struct Cloud {
     config: watch::Sender<Config>,
     wake: Notify,
     sync_now: Notify,
+    /// 「重新整理」：區域網路馬上廣播並請大家回應
+    lan_now: Notify,
+    /// 「重新整理」：中繼斷線時不等退避時間，馬上重連
+    relay_now: Notify,
     relay_tx: Mutex<Option<mpsc::UnboundedSender<String>>>,
     incoming: Mutex<Option<Incoming>>,
     lan: lan::Lan,
@@ -213,6 +217,8 @@ impl Cloud {
             config: watch::Sender::new(config),
             wake: Notify::new(),
             sync_now: Notify::new(),
+            lan_now: Notify::new(),
+            relay_now: Notify::new(),
             relay_tx: Mutex::new(None),
             incoming: Mutex::new(None),
             lan: lan::Lan::default(),
@@ -291,6 +297,20 @@ impl Cloud {
     /// 設定頁的「立即同步」。
     pub fn sync_now(&self) {
         self.sync_now.notify_one();
+    }
+
+    /// 偏好設定左下角的「重新整理」：馬上重新找同一個網路裡的裝置、重讀裝置清單與收件匣、
+    /// 中繼斷線就立刻重連，並同步一次紀錄。
+    pub fn refresh(&self) {
+        if !self.config.borrow().signed_in {
+            return;
+        }
+        self.lan_now.notify_one();
+        self.relay_now.notify_one();
+        *self.ble.last_error.lock() = None;
+        self.transfers.remote.refresh();
+        self.sync_now.notify_one();
+        self.changed();
     }
 
     fn save_account(&self) {

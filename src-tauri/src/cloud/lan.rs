@@ -85,6 +85,11 @@ async fn serve(
                     let _ = app.emit("transfer:changed", ());
                 }
             }
+            _ = cloud.lan_now.notified() => {
+                // 「重新整理」：馬上廣播，並請同一個網路裡的裝置回應
+                me.name = cloud.name();
+                broadcast(&udp, cloud, &me, true).await;
+            }
             got = udp.recv_from(&mut buf) => {
                 // Windows 在對方埠已關閉時會讓下一次 recv_from 回報 ConnectionReset，略過即可
                 let Ok((n, from)) = got else { continue };
