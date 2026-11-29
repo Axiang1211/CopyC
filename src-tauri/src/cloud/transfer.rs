@@ -332,7 +332,8 @@ pub fn peer_list(app: &AppHandle) -> Vec<Peer> {
 /// 可以傳給誰：同一個網路裡的裝置，加上 Drive 裝置清單裡的其他裝置。
 /// 不列出這台電腦自己：同名的電腦是這台以前的安裝（重灌、或商店版與官網版各一份），傳過去只會傳回自己。
 fn peers(cloud: &Cloud) -> Vec<Peer> {
-    let me = cloud.device_name.as_str();
+    let me = cloud.name();
+    let me = me.as_str();
     let mut out: Vec<Peer> = cloud
         .lan
         .nearby(CAP_FILES)
@@ -454,7 +455,7 @@ pub fn send_paths(app: &AppHandle, paths: Vec<PathBuf>, peer: String) -> usize {
                 fp::transfer_id(&cloud.device_id, &path, size, modified),
                 name.clone(),
                 size,
-                cloud.device_name.clone(),
+                cloud.name(),
                 cloud.device_id.clone(),
             );
             offer.batch = batch.clone();

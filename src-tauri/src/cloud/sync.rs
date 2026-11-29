@@ -89,7 +89,7 @@ async fn once(app: &AppHandle, cloud: &Cloud) -> Result<(), CloudError> {
         } else {
             let body = DayFile {
                 v: 1,
-                device: cloud.device_name.clone(),
+                device: cloud.name(),
                 entries: rows.iter().map(|(_, at, text)| Record { at: *at, text: text.clone() }).collect(),
             };
             let data = key.seal(&serde_json::to_vec(&body).unwrap_or_default());

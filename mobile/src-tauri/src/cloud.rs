@@ -45,6 +45,8 @@ const KEY_FILE: &str = "copyc-key-v1";
 const ACCOUNT_FILE: &str = "cloud.json";
 const DEVICE_FILE: &str = "device-id";
 const PREFS_FILE: &str = "prefs.json";
+/// 使用者自訂的裝置名稱（空白＝用手機的名稱）
+const NAME_FILE: &str = "device-name";
 const PING: Duration = Duration::from_secs(30);
 /// 送出前，連線至少要在這段時間內收過伺服器的回應，才算確定還活著
 const FRESH: Duration = Duration::from_secs(20);
@@ -124,6 +126,10 @@ pub struct Status {
     signed_in: bool,
     email: Option<String>,
     device_name: String,
+    /// 使用者自訂的名稱（空白＝用手機的名稱）
+    custom_name: String,
+    /// 手機本身的名稱（自訂名稱空白時用這個）
+    system_name: String,
     live: Live,
     signing_in: bool,
     error: Option<CloudError>,
@@ -144,6 +150,19 @@ pub struct ClipEvent {
     pub incoming: bool,
 }
 
+/// 自訂名稱：去掉前後空白，最多 40 個字。
+fn clean_name(name: &str) -> String {
+    name.trim().chars().take(40).collect::<String>().trim().to_string()
+}
+
+fn system_name() -> String {
+    android::device_name().filter(|n| !n.trim().is_empty()).unwrap_or_else(|| "Android".into())
+}
+
+fn display_name(custom: &str) -> String {
+    if custom.is_empty() { system_name() } else { custom.to_string() }
+}
+
 pub fn now_ms() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
 }
@@ -153,7 +172,8 @@ pub struct Cloud {
     dir: PathBuf,
     pub http: reqwest::Client,
     pub(crate) device_id: String,
-    pub(crate) device_name: String,
+    device_name: Mutex<String>,
+    custom_name: Mutex<String>,
     account: Mutex<Option<Account>>,
     session: tokio::sync::Mutex<Option<Session>>,
     pub(crate) key: Mutex<Option<Key>>,
@@ -199,6 +219,7 @@ impl Cloud {
             .ok()
             .and_then(|s| serde_json::from_str(&s).ok())
             .unwrap_or_default();
+        let custom_name = std::fs::read_to_string(dir.join(NAME_FILE)).map(|s| clean_name(&s)).unwrap_or_default();
         Self {
             app,
             http: reqwest::Client::builder()
@@ -207,7 +228,8 @@ impl Cloud {
                 .build()
                 .unwrap_or_default(),
             device_id,
-            device_name: android::device_name().filter(|n| !n.trim().is_empty()).unwrap_or_else(|| "Android".into()),
+            device_name: Mutex::new(display_name(&custom_name)),
+            custom_name: Mutex::new(custom_name),
             account: Mutex::new(account),
             session: tokio::sync::Mutex::new(None),
             key: Mutex::new(None),
@@ -234,7 +256,9 @@ impl Cloud {
             available: auth::available(&self.app),
             signed_in: account.is_some(),
             email: account.map(|a| a.email),
-            device_name: self.device_name.clone(),
+            device_name: self.name(),
+            custom_name: self.custom_name.lock().clone(),
+            system_name: system_name(),
             live: *self.live.lock(),
             signing_in: *self.signing_in.lock(),
             error: *self.error.lock(),
@@ -281,6 +305,25 @@ impl Cloud {
         *self.prefs.lock() = prefs;
         let _ = std::fs::write(self.dir.join(PREFS_FILE), serde_json::to_vec(&prefs).unwrap_or_default());
         self.apply_background();
+        self.lan_wake.notify_one();
+        self.changed();
+    }
+
+    /// 這支手機在其他裝置上顯示的名稱。
+    pub(crate) fn name(&self) -> String {
+        self.device_name.lock().clone()
+    }
+
+    /// 自訂裝置名稱（空白＝用手機的名稱）。其他裝置下次讀裝置清單時就會看到新名稱。
+    pub fn set_name(&self, name: &str) {
+        let custom = clean_name(name);
+        if *self.custom_name.lock() == custom {
+            return;
+        }
+        let _ = std::fs::write(self.dir.join(NAME_FILE), &custom);
+        *self.device_name.lock() = display_name(&custom);
+        *self.custom_name.lock() = custom;
+        crate::files::republish(&self.app);
         self.lan_wake.notify_one();
         self.changed();
     }
@@ -407,7 +450,7 @@ impl Cloud {
         // 還沒拿到金鑰（剛打開 App）：先等即時同步連上，金鑰會在連線時讀取
         let early = if self.key.lock().is_none() { Some(self.ensure_fresh().await) } else { None };
         let key = self.key.lock().clone().ok_or(CloudError::Offline)?;
-        let (id, data) = wire::seal(&key, text, &self.device_name);
+        let (id, data) = wire::seal(&key, text, &self.name());
         self.first_time(id);
         let targets = if self.prefs().lan { self.lan.targets() } else { Vec::new() };
         let mut delivered = if targets.is_empty() {
@@ -430,7 +473,7 @@ impl Cloud {
         if !relayed && delivered.is_empty() {
             return Err(CloudError::Offline);
         }
-        Ok(ClipEvent { text: text.to_string(), device: self.device_name.clone(), at: now_ms(), incoming: false })
+        Ok(ClipEvent { text: text.to_string(), device: self.name(), at: now_ms(), incoming: false })
     }
 
     /// 確認即時同步連線還活著：最近剛收過回應就直接用；否則送 ping 等回應，

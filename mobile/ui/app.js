@@ -235,9 +235,17 @@ async function refresh() {
   document.body.classList.toggle('signed', !!status.signedIn); // 底部導覽列要讓出空間
   const pill = $('#pill');
   pill.hidden = !status.signedIn;
-  pill.classList.toggle('on', status.live === 'on');
-  const live = T.live[status.live] ?? T.live.off;
-  $('#pill-text').textContent = live;
+  // 只顯示最好的那條路：同一個 Wi-Fi 直連 → 藍牙 → 雲端（中繼）
+  const route = status.prefs.lan && status.lanPeers ? 'wifi'
+    : status.prefs.ble && status.blePeers ? 'ble'
+    : status.live === 'on' ? 'cloud'
+    : status.live;
+  pill.classList.toggle('on', route === 'wifi' || route === 'cloud');
+  pill.classList.toggle('ble', route === 'ble');
+  $('#pill-text').textContent = T.live[route] ?? T.live.off;
+  const nameInput = $('#device-name');
+  if (document.activeElement !== nameInput) nameInput.value = status.customName ?? '';
+  nameInput.placeholder = status.systemName ?? '';
   if (status.signedIn) $('#account').textContent = T.signedInAs(status.email ?? '');
   $('#send').disabled = status.live !== 'on' && !status.lanPeers && !status.blePeers;
   $('#pref-bg').checked = status.prefs.background;
@@ -256,6 +264,19 @@ async function refresh() {
   if (status.error && status.error !== lastError) toast(errText(status.error));
   lastError = status.error;
   if (status.live === 'on' || status.lanPeers || status.blePeers) runPending();
+}
+
+// 裝置名稱：按完成或離開欄位時儲存，空白＝用手機的名稱
+{
+  const nameInput = $('#device-name');
+  const save = () => {
+    const name = nameInput.value.trim().slice(0, 40);
+    if (status && name !== (status.customName ?? '')) invoke('set_device_name', { name }).then(refresh, () => {});
+  };
+  nameInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') nameInput.blur();
+  });
+  nameInput.addEventListener('blur', save);
 }
 
 function savePrefs() {

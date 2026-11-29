@@ -69,6 +69,12 @@ fn set_prefs(cloud: State<'_, Cloud>, prefs: Prefs) {
     cloud.set_prefs(prefs);
 }
 
+/// 自訂裝置名稱（空白＝用手機的名稱）。
+#[tauri::command]
+fn set_device_name(cloud: State<'_, Cloud>, name: String) {
+    cloud.set_name(&name);
+}
+
 /// 畫面離開前景（之後收到的內容改用通知）。
 #[tauri::command]
 fn pause(cloud: State<'_, Cloud>) {
@@ -136,6 +142,7 @@ pub fn run() {
             resume,
             pause,
             set_prefs,
+            set_device_name,
             history_cached,
             history_refresh,
             files_status,

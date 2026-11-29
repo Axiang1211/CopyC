@@ -29,6 +29,9 @@
   --brand-ink: #ffffff;
   --brand-soft: #e3f5ee;
   --warn: #e5a93c;
+  --ble: #3b82f6;
+  --ble-strong: #1d4ed8;
+  --ble-soft: #e6eefe;
   --danger: #e05a47;
   --shadow: 0 1px 2px rgba(24, 24, 27, 0.04), 0 4px 14px rgba(24, 24, 27, 0.05);
   --shadow-pop: 0 2px 6px rgba(24, 24, 27, 0.08), 0 16px 40px rgba(24, 24, 27, 0.16);
@@ -50,6 +53,8 @@
     --brand-strong: #6ee7b7;
     --brand-ink: #052e22;
     --brand-soft: rgba(16, 185, 129, 0.14);
+    --ble-strong: #93c5fd;
+    --ble-soft: rgba(59, 130, 246, 0.16);
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
     --shadow-pop: 0 2px 6px rgba(0, 0, 0, 0.3), 0 18px 44px rgba(0, 0, 0, 0.5);
     --scrim: rgba(0, 0, 0, 0.55);
@@ -165,6 +170,15 @@ button {
   border-radius: 50%;
   background: var(--warn);
   transition: background 300ms ease;
+}
+/* 用藍牙連著電腦（沒有 Wi-Fi 時）：藍色 */
+.pill.ble {
+  background: var(--ble-soft);
+  color: var(--ble-strong);
+  box-shadow: none;
+}
+.pill.ble i {
+  background: var(--ble);
 }
 .pill.on i {
   background: var(--brand);
@@ -1060,4 +1074,25 @@ body.signed .toast {
 #signed-out,
 #unavailable {
   margin-top: 16px;
+}
+
+/* ---------------- 裝置名稱 ---------------- */
+
+.name-setting {
+  flex-wrap: wrap;
+}
+.name-input {
+  flex: 1 1 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  outline: none;
+}
+.name-input:focus {
+  border-color: var(--brand);
 }

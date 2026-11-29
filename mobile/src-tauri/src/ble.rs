@@ -198,7 +198,7 @@ async fn handle(app: &AppHandle, cloud: &Cloud, ble: &Ble, ev: Event) {
             }
             // 電腦開始聽了：先自我介紹
             if let Some(key) = cloud.key.lock().clone() {
-                let hello = Msg::Hello { id: cloud.device_id.clone(), name: cloud.device_name.clone() };
+                let hello = Msg::Hello { id: cloud.device_id.clone(), name: cloud.name() };
                 ble.send(&ev.address, &key, &hello);
             }
         }

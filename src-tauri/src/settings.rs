@@ -109,6 +109,8 @@ pub struct Settings {
     pub cloud_lan: bool,
     /// 沒有 Wi-Fi 時，用藍牙和附近的手機互傳文字與小檔案。
     pub cloud_ble: bool,
+    /// 其他裝置上顯示的這台電腦名稱；空字串表示用系統的電腦名稱。
+    pub device_name: String,
     /// 其他電腦傳來的檔案存放位置；空字串表示「下載/CopyC」。
     pub transfer_dir: String,
     /// 收到檔案後放進剪貼簿（單張圖片放圖片本身，其他放檔案），馬上就能貼上。
@@ -156,6 +158,7 @@ impl Default for Settings {
             cloud_apply: true,
             cloud_lan: true,
             cloud_ble: true,
+            device_name: String::new(),
             transfer_dir: String::new(),
             transfer_clipboard: true,
             transfer_remote_mb: 100,

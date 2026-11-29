@@ -88,10 +88,10 @@ pub struct Remote {
     inbox: Mutex<Option<Vec<InboxEntry>>>,
     /// 已經看過、不是傳給這台的說明檔
     skipped: Mutex<HashSet<String>>,
-    published: Mutex<Option<Instant>>,
+    pub(super) published: Mutex<Option<Instant>>,
     devices_at: Mutex<Option<Instant>>,
     refreshed: Mutex<Option<Instant>>,
-    wake: Notify,
+    pub(super) wake: Notify,
 }
 
 impl Remote {
@@ -221,7 +221,7 @@ async fn once(app: &AppHandle, cloud: &Cloud) -> Result<(), XferError> {
         let me = DeviceInfo {
             v: 1,
             id: cloud.device_id.clone(),
-            name: cloud.device_name.clone(),
+            name: cloud.name(),
             platform: platform().into(),
             caps: CAP_FILES | CAP_DRIVE,
             seen: now,
@@ -320,7 +320,7 @@ pub async fn send_one(app: &AppHandle, item: u64, cancel: &AtomicBool, path: &Pa
             size,
             sha: up.sha,
             data: up.data,
-            from: cloud.device_name.clone(),
+            from: cloud.name(),
             from_id: cloud.device_id.clone(),
             to: vec![peer.to_string()],
             at: now_ms(),
@@ -331,7 +331,7 @@ pub async fn send_one(app: &AppHandle, item: u64, cancel: &AtomicBool, path: &Pa
         // 通知對方（對方不在線上也沒關係，它下次檢查 Drive 時就會看到）
         if let Some(tx) = cloud.relay_tx.lock().clone() {
             let note = FileNote { m: mid, to: m.to.clone() };
-            let _ = tx.send(wire::wire(&wire::seal_note(&key, &cloud.device_name, note), &[]));
+            let _ = tx.send(wire::wire(&wire::seal_note(&key, &cloud.name(), note), &[]));
         }
         Ok(m)
     }

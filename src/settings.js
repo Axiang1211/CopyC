@@ -196,6 +196,23 @@ $$('input.switch[data-setting]').forEach((el) =>
 
 $('#status-toggle').addEventListener('click', () => set('paused', !settings.paused));
 
+/* ---------------- 裝置名稱（同步頁） ---------------- */
+
+// 空白＝用系統的電腦名稱（顯示在提示文字裡）。按 Enter 或離開欄位時儲存。
+const nameInput = $('#device-name');
+function saveDeviceName() {
+  const value = nameInput.value.trim().slice(0, 40);
+  if (value !== (settings.deviceName ?? '')) set('deviceName', value);
+}
+nameInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') nameInput.blur();
+  if (e.key === 'Escape') {
+    nameInput.value = settings.deviceName ?? '';
+    nameInput.blur();
+  }
+});
+nameInput.addEventListener('blur', saveDeviceName);
+
 /* ---------------- 開機自動啟動 ---------------- */
 
 // 實際狀態以系統為準（使用者也可能在 Windows 設定 / 系統設定裡改），開窗與回到視窗時重新讀取
@@ -1174,9 +1191,13 @@ function renderCloud() {
     $('#sync-email').textContent = cloud.email ?? '';
     $('#sync-avatar').textContent = [...(cloud.email ?? '?')][0];
     const parts = [t('sync.device', cloud.deviceName)];
+    if (document.activeElement !== nameInput) nameInput.value = settings.deviceName ?? '';
+    nameInput.placeholder = settings.deviceName ? '' : cloud.deviceName;
     if (settings.cloudLive) parts.push(t(cloud.live === 'on' ? 'sync.liveOn' : 'sync.liveConnecting'));
     if (settings.cloudLive && settings.cloudLan && cloud.lanPeers) parts.push(t('sync.lanPeers', cloud.lanPeers));
     if (settings.cloudBle && cloud.blePeers) parts.push(t('sync.blePeers', cloud.blePeers));
+    else if (settings.cloudBle && cloud.bleState === 'connecting') parts.push(t('sync.bleConnecting'));
+    else if (settings.cloudBle && cloud.bleState === 'scanning' && cloud.bleError) parts.push(t('sync.bleError', cloud.bleError));
     else if (settings.cloudBle && cloud.bleState === 'scanning') parts.push(t('sync.bleScanning'));
     else if (settings.cloudBle && cloud.bleState === 'noAdapter') parts.push(t('sync.bleNoAdapter'));
     if (cloud.syncing) parts.push(t('sync.syncing'));

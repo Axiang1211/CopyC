@@ -264,7 +264,8 @@ fn peers(cloud: &Cloud, files: &Files) -> Vec<Peer> {
     } else {
         Vec::new()
     };
-    for d in files.devices.lock().iter().filter(|d| d.caps & CAP_DRIVE != 0) {
+    let me = cloud.name();
+    for d in files.devices.lock().iter().filter(|d| d.caps & CAP_DRIVE != 0 && !(d.platform == "android" && d.name == me)) {
         match out.iter_mut().find(|p| p.id == d.id) {
             Some(p) => {
                 p.remote = true;
@@ -320,7 +321,7 @@ pub fn send(app: &AppHandle, paths: Vec<String>, peer: String) -> usize {
                 fp::transfer_id(&cloud.device_id, &path, size, now_ms()),
                 name.clone(),
                 size,
-                cloud.device_name.clone(),
+                cloud.name(),
                 cloud.device_id.clone(),
             );
             offer.batch = batch.clone();
@@ -514,7 +515,7 @@ async fn send_drive(app: &AppHandle, id: u64, cancel: &AtomicBool, path: &Path, 
             size,
             sha: up.sha,
             data: up.data,
-            from: cloud.device_name.clone(),
+            from: cloud.name(),
             from_id: cloud.device_id.clone(),
             to: vec![peer.to_string()],
             at: now_ms(),
@@ -522,7 +523,7 @@ async fn send_drive(app: &AppHandle, id: u64, cancel: &AtomicBool, path: &Path, 
         let token = cloud.access_token().await?;
         let drive = Drive { http: &cloud.http, token: &token };
         let mid = dx::put_manifest(&drive, &key, &m).await?;
-        cloud.relay(wire::wire(&wire::seal_note(&key, &cloud.device_name, FileNote { m: mid, to: m.to.clone() }), &[]));
+        cloud.relay(wire::wire(&wire::seal_note(&key, &cloud.name(), FileNote { m: mid, to: m.to.clone() }), &[]));
         Ok(m)
     }
     .await;
@@ -640,6 +641,13 @@ fn inbox_out(app: &AppHandle) -> Vec<InboxOut> {
     list
 }
 
+/// 裝置名稱改了：馬上重新發布這支手機的裝置資料。
+pub fn republish(app: &AppHandle) {
+    let files = app.state::<Files>();
+    *files.published.lock() = None;
+    files.wake.notify_one();
+}
+
 /// 登出：清掉收件匣與裝置清單。
 pub fn forget(app: &AppHandle) {
     let files = app.state::<Files>();
@@ -714,13 +722,15 @@ async fn once(app: &AppHandle) -> Result<(), XferError> {
         let me = DeviceInfo {
             v: 1,
             id: cloud.device_id.clone(),
-            name: cloud.device_name.clone(),
+            name: cloud.name(),
             platform: "android".into(),
             caps: CAP_FILES | CAP_DRIVE,
             seen: now,
         };
         if dx::publish_device(&drive, &list, &key, &me).await.is_ok() {
             *files.published.lock() = Some(Instant::now());
+            // 同一支手機以前留下的舊裝置資料（重裝 App 之後裝置 ID 會變）：刪掉，免得出現在其他裝置的「傳送到」
+            dx::prune_twins(&drive, &list, &key, &me, now).await;
         }
     }
     if files.devices_at.lock().is_none_or(|t| t.elapsed() > DEVICES_EVERY) {

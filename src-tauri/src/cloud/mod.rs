@@ -146,6 +146,7 @@ pub struct Status {
     /// 用藍牙連著幾支手機
     ble_peers: usize,
     ble_state: ble::BleState,
+    ble_error: Option<String>,
     error: Option<CloudError>,
 }
 
@@ -161,7 +162,8 @@ pub struct Cloud {
     dir: PathBuf,
     http: reqwest::Client,
     device_id: String,
-    device_name: String,
+    /// 其他裝置上顯示的名稱（使用者可以在設定裡改）
+    device_name: Mutex<String>,
     account: Mutex<Option<Account>>,
     session: tokio::sync::Mutex<Option<Session>>,
     key: Mutex<Option<Key>>,
@@ -201,7 +203,7 @@ impl Cloud {
                 .user_agent(concat!("CopyC/", env!("CARGO_PKG_VERSION")))
                 .build()
                 .unwrap_or_default(),
-            device_name: device_name(),
+            device_name: Mutex::new(display_name(&settings.device_name)),
             device_id,
             dir,
             account: Mutex::new(account),
@@ -227,7 +229,7 @@ impl Cloud {
             available: auth::CLIENT_ID.is_some_and(|s| !s.is_empty()),
             signed_in: account.is_some(),
             email: account.as_ref().map(|a| a.email.clone()),
-            device_name: self.device_name.clone(),
+            device_name: self.name(),
             last_sync: account.and_then(|a| a.last_sync),
             busy: rt.busy,
             syncing: rt.syncing,
@@ -235,6 +237,7 @@ impl Cloud {
             lan_peers: self.lan.count(),
             ble_peers: self.ble.peers().len(),
             ble_state: *self.ble.state.lock(),
+            ble_error: self.ble.last_error.lock().clone(),
             error: rt.error,
         }
     }
@@ -249,7 +252,20 @@ impl Cloud {
     }
 
     /// 設定變了（開關）時呼叫，讓背景工作開始或停止。
+    /// 這台電腦在其他裝置上顯示的名稱。
+    pub fn name(&self) -> String {
+        self.device_name.lock().clone()
+    }
+
     pub fn apply_settings(&self, settings: &Settings) {
+        let name = display_name(&settings.device_name);
+        if *self.device_name.lock() != name {
+            *self.device_name.lock() = name;
+            // 名稱改了：馬上更新 Drive 上的裝置資料，其他裝置下次讀清單就會看到新名稱
+            *self.transfers.remote.published.lock() = None;
+            self.transfers.remote.wake.notify_one();
+            self.changed();
+        }
         self.config.send_if_modified(|c| {
             let next = Config { signed_in: c.signed_in, ..Config::from(settings) };
             std::mem::replace(c, next) != next
@@ -465,7 +481,7 @@ impl Cloud {
             return;
         }
         let Some(key) = self.key.lock().clone() else { return };
-        let (_, data) = relay::seal(&key, text, &self.device_name);
+        let (_, data) = relay::seal(&key, text, &self.name());
         let targets = if config.lan { self.lan.targets() } else { Vec::new() };
         if targets.is_empty() {
             // 附近用藍牙連著的手機也送一份（沒有網路時就靠它）；對方收過同一則會略過
@@ -535,7 +551,17 @@ fn session_from(t: auth::Tokens, prev_id: Option<(String, u64)>) -> Session {
     Session { access: t.access_token, access_exp: now + t.expires_in * 1000, id, id_exp }
 }
 
-/// 顯示在其他裝置上的這台電腦名稱。
+/// 使用者取的名稱；沒有取就用系統的電腦名稱。
+fn display_name(custom: &str) -> String {
+    let custom = custom.trim();
+    if custom.is_empty() {
+        device_name()
+    } else {
+        custom.chars().take(40).collect()
+    }
+}
+
+/// 顯示在其他裝置上的這台電腦名稱（系統的電腦名稱）。
 fn device_name() -> String {
     #[cfg(windows)]
     let name = std::env::var("COMPUTERNAME").ok();

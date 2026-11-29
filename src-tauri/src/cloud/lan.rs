@@ -70,7 +70,7 @@ async fn serve(
     let udp = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, PORT)).await?;
     udp.set_broadcast(true)?;
 
-    let me = Me { id: cloud.device_id.clone(), name: cloud.device_name.clone(), port };
+    let mut me = Me { id: cloud.device_id.clone(), name: cloud.name(), port };
     broadcast(&udp, cloud, &me, true).await;
     let mut tick = tokio::time::interval(BEACON_EVERY);
     tick.tick().await;
@@ -78,6 +78,7 @@ async fn serve(
     loop {
         tokio::select! {
             _ = tick.tick() => {
+                me.name = cloud.name(); // 使用者可能剛改了裝置名稱
                 broadcast(&udp, cloud, &me, false).await;
                 if cloud.lan.prune() {
                     cloud.changed();

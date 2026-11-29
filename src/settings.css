@@ -2657,3 +2657,28 @@ body[data-platform="macos"] .spot-br {
 .tx-dir-actions .btn {
   white-space: nowrap;
 }
+
+/* 裝置名稱（同步頁） */
+.name-input {
+  flex: none;
+  width: 220px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+  -webkit-user-select: text;
+  user-select: text;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.name-input:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 4px var(--brand-soft);
+}
+.name-input::placeholder {
+  color: var(--text-3);
+}

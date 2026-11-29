@@ -62,11 +62,15 @@ pub enum BleState {
     NoAdapter,
     /// 正在找附近的手機
     Scanning,
+    /// 找到手機，正在連線
+    Connecting,
 }
 
 #[derive(Default)]
 pub struct Ble {
     pub state: Mutex<BleState>,
+    /// 最近一次連線失敗的原因（給同步頁顯示，方便找問題）
+    pub last_error: Mutex<Option<String>>,
     links: Mutex<HashMap<String, Link>>,
     /// 正在連線（或已連上）的藍牙裝置，避免同一支手機連兩次
     busy: Mutex<HashSet<PeripheralId>>,
@@ -211,13 +215,27 @@ async fn serve(app: &AppHandle, cloud: &Cloud) -> Result<(), String> {
             cloud.ble.busy.lock().remove(&id);
             continue;
         };
+        if cloud.ble.links.lock().is_empty() {
+            *cloud.ble.state.lock() = BleState::Connecting;
+            cloud.changed();
+        }
         let (app, key) = (app.clone(), key.clone());
         tauri::async_runtime::spawn(async move {
-            if let Err(e) = link(&app, &key, &peripheral).await {
+            let result = link(&app, &key, &peripheral).await;
+            let cloud = app.state::<Cloud>();
+            if let Err(e) = result {
                 eprintln!("copyc: 藍牙連線結束：{e}");
+                *cloud.ble.last_error.lock() = Some(e.chars().take(120).collect());
             }
             let _ = peripheral.disconnect().await;
-            app.state::<Cloud>().ble.busy.lock().remove(&id);
+            cloud.ble.busy.lock().remove(&id);
+            // 沒有其他連線了：回到「正在找」
+            let mut state = cloud.ble.state.lock();
+            if *state == BleState::Connecting && cloud.ble.links.lock().is_empty() {
+                *state = BleState::Scanning;
+            }
+            drop(state);
+            cloud.changed();
         });
     }
 }
@@ -231,15 +249,18 @@ fn find(p: &Peripheral, uuid: &str) -> Option<Characteristic> {
 /// 和一支手機的連線：打招呼、收手機送來的、把要送的寫過去，直到斷線。
 async fn link(app: &AppHandle, key: &Key, p: &Peripheral) -> Result<(), String> {
     let cloud = app.state::<Cloud>();
-    tokio::time::timeout(CONNECT_TIMEOUT, p.connect()).await.map_err(|_| "連線逾時")?.map_err(|e| e.to_string())?;
-    p.discover_services().await.map_err(|e| e.to_string())?;
-    let (rx_char, tx_char) = (find(p, RX).ok_or("不是 CopyC")?, find(p, TX).ok_or("不是 CopyC")?);
-    p.subscribe(&tx_char).await.map_err(|e| e.to_string())?;
-    let mut notes = p.notifications().await.map_err(|e| e.to_string())?;
+    tokio::time::timeout(CONNECT_TIMEOUT, p.connect())
+        .await
+        .map_err(|_| "connect: timeout".to_string())?
+        .map_err(|e| format!("connect: {e}"))?;
+    p.discover_services().await.map_err(|e| format!("services: {e}"))?;
+    let (rx_char, tx_char) = (find(p, RX).ok_or("services: CopyC not found")?, find(p, TX).ok_or("services: CopyC not found")?);
+    p.subscribe(&tx_char).await.map_err(|e| format!("subscribe: {e}"))?;
+    let mut notes = p.notifications().await.map_err(|e| format!("notifications: {e}"))?;
 
     // 寫入：一則一則、一塊一塊依序寫（有回應的寫入，自然做到流量控制）
     let (out_tx, mut out_rx) = mpsc::unbounded_channel::<Outgoing>();
-    let hello = Msg::Hello { id: cloud.device_id.clone(), name: cloud.device_name.clone() };
+    let hello = Msg::Hello { id: cloud.device_id.clone(), name: cloud.name() };
     let _ = out_tx.send(Outgoing { data: ble_proto::seal_msg(key, &hello, now_ms()), done: None, progress: None });
     let writer = {
         let p = p.clone();
@@ -249,9 +270,15 @@ async fn link(app: &AppHandle, key: &Key, p: &Peripheral) -> Result<(), String> 
                 next_id = next_id.wrapping_add(1);
                 let mut ok = true;
                 let mut sent = 0u64;
+                let mut error = None;
                 for frame in ble_proto::frames(next_id, &out.data, CHUNK) {
                     let w = p.write(&rx_char, &frame, WriteType::WithResponse);
-                    if !matches!(tokio::time::timeout(WRITE_TIMEOUT, w).await, Ok(Ok(()))) {
+                    match tokio::time::timeout(WRITE_TIMEOUT, w).await {
+                        Ok(Ok(())) => {}
+                        Ok(Err(e)) => error = Some(format!("write: {e}")),
+                        Err(_) => error = Some("write: timeout".to_string()),
+                    }
+                    if error.is_some() {
                         ok = false;
                         break;
                     }
@@ -264,9 +291,10 @@ async fn link(app: &AppHandle, key: &Key, p: &Peripheral) -> Result<(), String> 
                     let _ = done.send(ok);
                 }
                 if !ok {
-                    return;
+                    return error;
                 }
             }
+            None
         }
     };
 
@@ -282,6 +310,7 @@ async fn link(app: &AppHandle, key: &Key, p: &Peripheral) -> Result<(), String> 
             match ble_proto::open_msg(key, &sealed, now_ms()) {
                 Some(Msg::Hello { id, name }) if id != cloud.device_id => {
                     cloud.ble.links.lock().insert(id.clone(), Link { name, tx: out_tx.clone() });
+                    *cloud.ble.last_error.lock() = None;
                     peer_id = Some(id);
                     let _ = app.emit("transfer:changed", ());
                     cloud.changed();
@@ -299,16 +328,27 @@ async fn link(app: &AppHandle, key: &Key, p: &Peripheral) -> Result<(), String> 
             }
         }
     };
-    tokio::select! {
-        _ = writer => {}
-        _ = reader => {}
-    }
+    // 手機連上後一定會先自我介紹；太久沒收到，表示通知沒送過來
+    let hello_wait = async {
+        tokio::time::sleep(Duration::from_secs(20)).await;
+        loop {
+            if cloud.ble.links.lock().values().any(|l| l.tx.same_channel(&out_tx)) {
+                std::future::pending::<()>().await;
+            }
+            return;
+        }
+    };
+    let error = tokio::select! {
+        e = writer => e,
+        _ = reader => Some("disconnected".to_string()),
+        _ = hello_wait => Some("hello: no answer from the phone".to_string()),
+    };
     if let Some(id) = peer_id {
         cloud.ble.links.lock().remove(&id);
         let _ = app.emit("transfer:changed", ());
         cloud.changed();
     }
-    Ok(())
+    error.map_or(Ok(()), Err)
 }
 
 /// 手機從藍牙傳來一個小檔案：存進收件資料夾、列在傳送紀錄裡，並放進剪貼簿。
