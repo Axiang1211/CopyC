@@ -31,7 +31,7 @@
         <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Privacy Policy</p>
         <h1>Your clipboard goes only where you decide.</h1>
         <p class="legal-lead">By default CopyC works entirely on your computer. Only if you sign in with Google to turn on sync is text content <b>encrypted on your computer first</b> and then sent to your other devices and your own Google Drive. Files you send with Send files work the same way: they are encrypted and go to your own devices <b>only when you choose to send them</b>. We never sell or share anything, and we can't read what you copy or send.</p>
-        <p class="legal-updated">Policy version 1.6 · Last updated: November 17, 2026 · Applies to all versions of CopyC (Windows, macOS, Microsoft Store and Android versions)</p>
+        <p class="legal-updated">Policy version 1.7 · Last updated: November 29, 2026 · Applies to all versions of CopyC (Windows, macOS, Microsoft Store and Android versions)</p>
       </div>
 
       <ul class="legal-points">
@@ -103,6 +103,16 @@
           </ul>
         </section>
         <section>
+          <h2>Send over Bluetooth (optional, from version 2.0)</h2>
+          <p>Without Wi-Fi, your phone and a nearby computer can send each other text and small files (up to 1 MB) over Bluetooth Low Energy. It only works between devices signed in to the same Google account with “Send over Bluetooth” turned on, and on the phone you need to allow the “Nearby devices” permission.</p>
+          <ul>
+            <li><b>What the phone broadcasts:</b> a CopyC service code and an 8-byte “account code”. The code is derived from your account key and <b>changes every 10 minutes</b>, so only computers signed in to the same account recognize it. The broadcast contains <b>no</b> device name, account or fixed identifier, so others can't tell who it is or track it over time.</li>
+            <li><b>What is sent:</b> the same as “Send directly on the same network”: text you copy or files you choose to send, plus the device name and ID — all end-to-end encrypted with your account key before sending. <b>No Bluetooth pairing</b>, and nothing goes through the internet or any server.</li>
+            <li><b>What it doesn't do:</b> the phone doesn't scan for nearby Bluetooth devices or use your location; the computer only scans for and connects to phones broadcasting a matching CopyC account code. Larger files still go over Wi-Fi or Google Drive.</li>
+            <li><b>How to turn it off:</b> turn off “Send over Bluetooth” in the phone's or computer's settings. The computer only uses Bluetooth when your account has an Android phone.</li>
+          </ul>
+        </section>
+        <section>
           <h2>Android version</h2>
           <p>The Android version is a sync companion for CopyC on your computers. It only goes online after you sign in with Google, and uses the same end-to-end encryption, Google Drive app folder and Cloudflare relay as the desktop version (see “Sync across devices” above).</p>
           <ul>
@@ -153,6 +163,7 @@
           <h2>Changes to this policy</h2>
           <p>Every time this policy changes we update this page, raise the policy version above and describe the change in the version history below. If you don't agree with a revised policy, you can stop using and uninstall CopyC.</p>
           <ul>
+            <li><b>1.7 (November 29, 2026):</b> added “Send over Bluetooth”: the phone broadcasts an account code that changes every 10 minutes (no name or fixed identifier); content is end-to-end encrypted with no pairing; the phone doesn't scan or use location; how to turn it off.</li>
             <li><b>1.6 (November 17, 2026):</b> added “Send files” for desktop 1.2.0 and Android 1.1.0: files are only sent when you choose to; directly and encrypted on the same network, never through a server; across networks, encrypted and kept in your own Google Drive for 24 hours, then deleted; the device list; where files are saved on the receiving device and how to turn it off. Also explains that your Mac’s model and camera area are only used locally.</li>
             <li><b>1.5 (November 10, 2026):</b> added “Android version”: how the clipboard is used, Google sign-in, history, background receiving and the local network permission.</li>
             <li><b>1.4 (November 5, 2026):</b> added automatic updates for CopyC 1.1.1 (the website version downloads updates in the background and checks their signature) and “Notices and configuration data” (every version downloads a signed data file from our website).</li>

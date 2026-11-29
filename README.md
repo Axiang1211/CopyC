@@ -20,6 +20,14 @@ Copy 的發音很像馬來語的 **Kopi**（咖啡），所以它叫 CopyC，也
 
 > **CopyC 完全免費**，沒有廣告、付費版、會員或「啟用碼」。如果有人向你收費，或要你付款才能下載、啟用，那都不是我們，請不要付款。Windows 版請只從 [Microsoft Store](https://apps.microsoft.com/detail/9PGS1H8Z2N1P) 安裝；Mac 版請從[官網](https://www.copyc.app.dreamsworld.top/)或本頁的 [Releases](https://github.com/Axiang1211/CopyC/releases/latest) 下載。
 
+## 2.0.0 新功能（Windows、Mac、Android 統一版本號）
+
+- **藍牙互傳**：沒有 Wi-Fi 時，Android 手機和附近的電腦用藍牙互傳文字與小檔案（1 MB 以內，例如截圖）；大檔案照樣走 Wi-Fi 或 Google Drive。電腦版在「偏好設定 → 同步」、Android 在「設定」開啟。
+- **自動選最好的路**：同一個 Wi-Fi 直連優先，其次藍牙，最後才經由雲端；Android 右上角只顯示目前用的那一條（Wi-Fi 直連／藍牙連接中（藍色）／雲端已連線）。
+- **自訂裝置名稱**：電腦版在「偏好設定 → 同步」、Android 在「設定」最上方，替這台裝置取名字；其他裝置的「傳送到」和收到的內容都會用這個名稱。
+- **修正**：「傳送到」不再出現自己這台裝置（包括 Android 重裝後留下的舊紀錄）；藍牙連不上時，電腦版「同步」頁會顯示卡在哪一步（連線、讀取服務、訂閱、寫入或手機沒有回應）。
+- **統一版本號**：從 2.0 起，Windows、Mac、Android 使用同一個版本號。
+
 ## 1.2.3 新功能（Android 1.2.1 同步推出）
 
 - **Mac 的 HEIC 照片**：從 Mac 傳給 Windows 或 Android 時，自動多附一張 JPEG（原檔照傳），對方收到後可以直接打開或貼上。
