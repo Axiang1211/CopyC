@@ -342,7 +342,9 @@ fn peers(cloud: &Cloud) -> Vec<Peer> {
         .map(|n| Peer { id: n.id, name: n.name, platform: String::new(), lan: true, ble: false, remote: false })
         .collect();
     for d in cloud.transfers.remote.devices() {
-        if d.caps & CAP_DRIVE == 0 || (d.name == me && d.platform == crate::platform::PLATFORM) {
+        // 這台電腦以前留下的資料（改名前的名稱、或重灌前的同名資料）
+        let former_self = d.platform == crate::platform::PLATFORM && d.hw.is_empty() && (d.name == me || d.name == super::system_name());
+        if d.caps & CAP_DRIVE == 0 || former_self {
             continue;
         }
         match out.iter_mut().find(|p| p.id == d.id) {

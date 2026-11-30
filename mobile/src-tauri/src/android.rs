@@ -167,6 +167,18 @@ mod imp {
         });
     }
 
+    /// ANDROID_ID（每支手機、每個簽章金鑰各一個；重裝 App 不變）。
+    pub fn hardware_id() -> Option<String> {
+        with_bridge(|env, class, ctx| {
+            let obj = env
+                .call_static_method(class, "hardwareId", "(Landroid/content/Context;)Ljava/lang/String;", &[JValue::Object(ctx)])?
+                .l()?;
+            let jstr = jni::objects::JString::from(obj);
+            let id = String::from(env.get_string(&jstr)?);
+            Ok(id)
+        })
+    }
+
     pub fn device_name() -> Option<String> {
         with_bridge(|env, class, _| {
             let obj = env.call_static_method(class, "deviceName", "()Ljava/lang/String;", &[])?.l()?;
@@ -191,6 +203,9 @@ mod imp {
     pub fn ble_notify(_address: &str, _frame: &[u8]) {}
     pub fn set_multicast(_on: bool) {}
     pub fn device_name() -> Option<String> {
+        None
+    }
+    pub fn hardware_id() -> Option<String> {
         None
     }
     /// 電腦上開發時：直接複製到暫存資料夾。

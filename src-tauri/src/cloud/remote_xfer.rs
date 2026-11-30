@@ -232,10 +232,11 @@ async fn once(app: &AppHandle, cloud: &Cloud) -> Result<(), XferError> {
             platform: platform().into(),
             caps: CAP_FILES | CAP_DRIVE,
             seen: now,
+            hw: String::new(),
         };
         if dx::publish_device(&drive, &files, &key, &me).await.is_ok() {
             *remote.published.lock() = Some(Instant::now());
-            dx::prune_twins(&drive, &files, &key, &me, now).await;
+            dx::prune_twins(&drive, &files, &key, &me, &[me.name.as_str(), super::system_name()], now).await;
         }
     }
     if remote.devices_at.lock().is_none_or(|t| t.elapsed() > DEVICES_EVERY) {

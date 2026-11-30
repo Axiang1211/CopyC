@@ -264,8 +264,11 @@ fn peers(cloud: &Cloud, files: &Files) -> Vec<Peer> {
     } else {
         Vec::new()
     };
-    let me = cloud.name();
-    for d in files.devices.lock().iter().filter(|d| d.caps & CAP_DRIVE != 0 && !(d.platform == "android" && d.name == me)) {
+    // 這支手機以前留下的資料（重裝 App 或改名前）不顯示
+    let me = DeviceInfo { v: 1, id: cloud.device_id.clone(), name: cloud.name(), platform: "android".into(), caps: 0, seen: 0, hw: cloud.hw().into() };
+    let sys = crate::cloud::system_name();
+    let names = [me.name.as_str(), sys.as_str()];
+    for d in files.devices.lock().iter().filter(|d| d.caps & CAP_DRIVE != 0 && !dx::is_former_self(d, &me, &names)) {
         match out.iter_mut().find(|p| p.id == d.id) {
             Some(p) => {
                 p.remote = true;
@@ -735,11 +738,13 @@ async fn once(app: &AppHandle) -> Result<(), XferError> {
             platform: "android".into(),
             caps: CAP_FILES | CAP_DRIVE,
             seen: now,
+            hw: cloud.hw().into(),
         };
         if dx::publish_device(&drive, &list, &key, &me).await.is_ok() {
             *files.published.lock() = Some(Instant::now());
             // 同一支手機以前留下的舊裝置資料（重裝 App 之後裝置 ID 會變）：刪掉，免得出現在其他裝置的「傳送到」
-            dx::prune_twins(&drive, &list, &key, &me, now).await;
+            let sys = crate::cloud::system_name();
+            dx::prune_twins(&drive, &list, &key, &me, &[me.name.as_str(), sys.as_str()], now).await;
         }
     }
     if files.devices_at.lock().is_none_or(|t| t.elapsed() > DEVICES_EVERY) {

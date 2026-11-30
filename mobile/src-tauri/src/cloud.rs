@@ -155,8 +155,17 @@ fn clean_name(name: &str) -> String {
     name.trim().chars().take(40).collect::<String>().trim().to_string()
 }
 
-fn system_name() -> String {
-    android::device_name().filter(|n| !n.trim().is_empty()).unwrap_or_else(|| "Android".into())
+/// 裝置代碼只存雜湊（只用來比對是不是同一支手機）。
+fn hash_hw(raw: &str) -> String {
+    use sha2::Digest;
+    let digest = sha2::Sha256::digest(format!("copyc-hw-1:{raw}").as_bytes());
+    digest[..16].iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// 手機本身的名稱（型號）；只向系統問一次。
+pub(crate) fn system_name() -> String {
+    static NAME: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    NAME.get_or_init(|| android::device_name().filter(|n| !n.trim().is_empty()).unwrap_or_else(|| "Android".into())).clone()
 }
 
 fn display_name(custom: &str) -> String {
@@ -174,6 +183,8 @@ pub struct Cloud {
     pub(crate) device_id: String,
     device_name: Mutex<String>,
     custom_name: Mutex<String>,
+    /// 這支手機本身的代碼（ANDROID_ID 的雜湊，重裝 App 也不變），寫進裝置資料，用來認出自己以前留下的舊資料
+    hw: String,
     account: Mutex<Option<Account>>,
     session: tokio::sync::Mutex<Option<Session>>,
     pub(crate) key: Mutex<Option<Key>>,
@@ -232,6 +243,7 @@ impl Cloud {
             device_id,
             device_name: Mutex::new(display_name(&custom_name)),
             custom_name: Mutex::new(custom_name),
+            hw: android::hardware_id().filter(|s| !s.is_empty()).map(|raw| hash_hw(&raw)).unwrap_or_default(),
             account: Mutex::new(account),
             session: tokio::sync::Mutex::new(None),
             key: Mutex::new(None),
@@ -322,6 +334,10 @@ impl Cloud {
         self.apply_background();
         self.lan_wake.notify_one();
         self.changed();
+    }
+
+    pub(crate) fn hw(&self) -> &str {
+        &self.hw
     }
 
     /// 這支手機在其他裝置上顯示的名稱。

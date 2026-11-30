@@ -16,6 +16,7 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.provider.Settings
 import android.webkit.MimeTypeMap
 import android.os.Handler
 import android.os.LocaleList
@@ -206,6 +207,11 @@ object CopyCBridge {
 
   @JvmStatic
   fun deviceName(): String = Build.MODEL ?: "Android"
+
+  /** 這支手機的 ANDROID_ID（Rust 只存它的雜湊，用來認出自己以前留下的裝置資料）。 */
+  @JvmStatic
+  fun hardwareId(context: Context): String =
+    Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID) ?: ""
 
   fun syncNotification(context: Context) = NotificationCompat.Builder(context, CHANNEL_SYNC)
     .setSmallIcon(R.drawable.ic_notification)

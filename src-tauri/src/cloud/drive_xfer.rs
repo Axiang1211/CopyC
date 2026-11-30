@@ -134,6 +134,23 @@ pub struct DeviceInfo {
     pub caps: u32,
     /// 最後一次更新（毫秒）
     pub seen: u64,
+    /// 這台裝置本身的代碼（雜湊過；重裝 App 也不變），用來認出同一台裝置以前安裝時留下的舊資料。
+    /// 目前只有 Android 有；舊版沒有這個欄位。
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub hw: String,
+}
+
+/// `d` 是不是「自己」以前留下的裝置資料（重裝 App、或從測試版換成正式版後 id 會變）：
+/// 兩邊都有裝置代碼時看代碼；舊資料沒有代碼時，看平台相同、名稱是這台裝置用過的名稱
+/// （自訂名稱或系統名稱）。
+pub fn is_former_self(d: &DeviceInfo, me: &DeviceInfo, names: &[&str]) -> bool {
+    if d.id == me.id || d.platform != me.platform {
+        return false;
+    }
+    if !d.hw.is_empty() {
+        return d.hw == me.hw;
+    }
+    names.contains(&d.name.as_str())
 }
 
 pub fn seal_json<T: Serialize>(key: &Key, value: &T) -> Vec<u8> {
@@ -566,13 +583,16 @@ pub async fn publish_device(drive: &Drive<'_>, files: &[File], key: &Key, me: &D
     }
 }
 
-/// 同一台電腦以前留下的裝置資料（重灌、或商店版與官網版各一份）：名稱與平台相同、id 不同，
-/// 而且超過一天沒更新（還在執行的每 6 小時會更新一次）。刪掉，免得其他裝置看到兩台同名電腦。
-pub async fn prune_twins(drive: &Drive<'_>, files: &[File], key: &Key, me: &DeviceInfo, now: u64) {
+/// 同一台裝置以前留下的裝置資料（重灌、重裝 App、商店版與官網版各一份）：見 [`is_former_self`]。
+/// 刪掉，免得其他裝置的「傳送到」多出一台已經不存在的裝置。`names` 是這台裝置用過的名稱。
+/// 裝置代碼相同的超過一小時沒更新就刪；只靠名稱認的要超過一天（還在執行的每 6 小時會更新一次），
+/// 免得誤刪同型號、同名稱的另一支手機。
+pub async fn prune_twins(drive: &Drive<'_>, files: &[File], key: &Key, me: &DeviceInfo, names: &[&str], now: u64) {
     for f in files.iter().filter(|f| f.name.starts_with("d1-") && f.name != device_file(&me.id)) {
         let Ok(raw) = drive.download(&f.id).await else { continue };
         let Some(d) = open_json::<DeviceInfo>(key, &raw) else { continue };
-        if d.id != me.id && d.name == me.name && d.platform == me.platform && now.saturating_sub(d.seen) > 24 * 3600 * 1000 {
+        let wait: u64 = if d.hw.is_empty() { 24 * 3600 * 1000 } else { 3600 * 1000 };
+        if is_former_self(&d, me, names) && now.saturating_sub(d.seen) > wait {
             let _ = drive.delete(&f.id).await;
         }
     }
@@ -600,7 +620,9 @@ pub fn newest_per_computer(list: Vec<DeviceInfo>) -> Vec<DeviceInfo> {
     let mut out: Vec<DeviceInfo> = Vec::new();
     for d in list {
         let computer = matches!(d.platform.as_str(), "windows" | "macos" | "linux");
-        match out.iter_mut().find(|o| computer && o.name == d.name && o.platform == d.platform) {
+        // 裝置代碼相同＝同一台裝置的不同安裝（手機也適用）
+        let same = |o: &DeviceInfo| o.platform == d.platform && ((computer && o.name == d.name) || (!d.hw.is_empty() && o.hw == d.hw));
+        match out.iter_mut().find(|o| same(o)) {
             Some(o) if d.seen > o.seen => *o = d,
             Some(_) => {}
             None => out.push(d),
@@ -655,16 +677,40 @@ mod tests {
 
     #[test]
     fn old_installs_of_a_computer_are_hidden_but_same_model_phones_are_kept() {
-        let d = |id: &str, name: &str, platform: &str, seen: u64| DeviceInfo { v: 1, id: id.into(), name: name.into(), platform: platform.into(), caps: 3, seen };
+        let d = |id: &str, name: &str, platform: &str, seen: u64| DeviceInfo { v: 1, id: id.into(), name: name.into(), platform: platform.into(), caps: 3, seen, hw: String::new() };
+        let hw = |mut x: DeviceInfo, h: &str| {
+            x.hw = h.into();
+            x
+        };
         let got = newest_per_computer(vec![
             d("old", "ACER-LAPTOP", "windows", 100),
             d("new", "ACER-LAPTOP", "windows", 200),
             d("p1", "21081111RG", "android", 50),
             d("p2", "21081111RG", "android", 60),
             d("mac", "ACER-LAPTOP", "macos", 10),
+            hw(d("t1", "Tablet", "android", 70), "aa"),
+            hw(d("t2", "My tablet", "android", 80), "aa"),
         ]);
         let ids: Vec<_> = got.iter().map(|d| d.id.as_str()).collect();
-        assert_eq!(ids, ["new", "p1", "p2", "mac"]);
+        assert_eq!(ids, ["new", "p1", "p2", "mac", "t2"]);
+    }
+
+    #[test]
+    fn former_installs_of_this_device_are_recognised() {
+        let d = |id: &str, name: &str, hw: &str| DeviceInfo { v: 1, id: id.into(), name: name.into(), platform: "android".into(), caps: 3, seen: 0, hw: hw.into() };
+        let me = d("now", "Xiaomi 11T", "aa");
+        let names = ["Xiaomi 11T", "21081111RG"];
+        // 舊版留下、沒有裝置代碼、名稱是系統名稱（改名前）
+        assert!(is_former_self(&d("old", "21081111RG", ""), &me, &names));
+        // 裝置代碼相同，名稱不同
+        assert!(is_former_self(&d("old2", "Phone", "aa"), &me, &names));
+        // 同型號、同名稱，但裝置代碼不同：另一支手機
+        assert!(!is_former_self(&d("other", "21081111RG", "bb"), &me, &names));
+        // 自己目前的資料、其他平台
+        assert!(!is_former_self(&me, &me, &names));
+        let mut pc = d("pc", "21081111RG", "");
+        pc.platform = "windows".into();
+        assert!(!is_former_self(&pc, &me, &names));
     }
 
     #[test]

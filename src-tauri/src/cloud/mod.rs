@@ -582,6 +582,12 @@ fn display_name(custom: &str) -> String {
 }
 
 /// 顯示在其他裝置上的這台電腦名稱（系統的電腦名稱）。
+/// 系統的電腦名稱（只讀一次；macOS 要執行 scutil）。
+pub(crate) fn system_name() -> &'static str {
+    static NAME: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    NAME.get_or_init(device_name)
+}
+
 fn device_name() -> String {
     #[cfg(windows)]
     let name = std::env::var("COMPUTERNAME").ok();
