@@ -213,10 +213,17 @@ impl Transfers {
     }
 
     pub(super) fn fail(&self, app: &AppHandle, id: u64, code: &str) {
+        let mut via = String::new();
         self.set(app, id, |it| {
             it.state = TransferState::Failed;
             it.error = Some(code.to_string());
+            via = format!("{:?}", it.via).to_ascii_lowercase();
         });
+        crate::diag::log("transfer", &format!("failed via {via}: {code}"));
+        // 沒有網路、取消、過期、Drive 空間不夠、檔案太大：是使用者的狀況，不算 CopyC 的錯誤
+        if !matches!(code, "offline" | "canceled" | "expired" | "signedOut" | "quota" | "tooBig") {
+            crate::diag::error("transfer", &format!("transfer.{via}.{code}"), &format!("transfer via {via} failed: {code}"));
+        }
     }
 
     pub(super) fn set(&self, app: &AppHandle, id: u64, f: impl FnOnce(&mut Item)) {

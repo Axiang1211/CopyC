@@ -581,6 +581,20 @@
             </div>
             <div class="row">
               <div class="row-text">
+                <h3 data-i18n="general.reports">自動上傳錯誤報告</h3>
+                <p data-i18n="general.reportsDesc">出錯時如果沒有選「回報」，就匿名送出錯誤報告，幫助改善 CopyC</p>
+              </div>
+              <input type="checkbox" class="switch" data-setting="errorReports" aria-label="自動上傳錯誤報告" data-i18n-aria="general.reports" />
+            </div>
+            <div class="row">
+              <div class="row-text">
+                <h3 data-i18n="general.report">回報問題</h3>
+                <p data-i18n="general.reportDesc">遇到問題？寫下發生了什麼，連同日誌一起送給開發者</p>
+              </div>
+              <button class="btn" id="report-open" type="button" data-i18n="general.reportBtn">回報問題…</button>
+            </div>
+            <div class="row">
+              <div class="row-text">
                 <h3 data-i18n="general.onboarding">新手引導</h3>
                 <p data-i18n="general.onboardingDesc">再看一次第一次開啟時的設定引導</p>
               </div>
@@ -602,6 +616,29 @@
           </footer>
         </section>
       </main>
+    </div>
+    <!-- 錯誤回報：出錯時從通知框的「回報…」打開，或「一般 → 回報問題」 -->
+    <div class="ob rp" id="rp" hidden role="dialog" aria-modal="true" aria-labelledby="rp-title">
+      <form class="ob-card rp-card" id="rp-form">
+        <div class="rp-body">
+          <h2 id="rp-title" data-i18n="report.title">回報問題</h2>
+          <p class="rp-lead" id="rp-lead"></p>
+          <label class="rp-field">
+            <span data-i18n="report.desc">問題簡述（選填）</span>
+            <textarea id="rp-desc" rows="4" maxlength="1000" data-i18n-placeholder="report.descPh"></textarea>
+          </label>
+          <label class="rp-field">
+            <span data-i18n="report.email">你的 email（讓開發者可以回覆你，選填）</span>
+            <input id="rp-email" type="email" maxlength="254" autocomplete="email" spellcheck="false" />
+          </label>
+          <p class="rp-note" data-i18n="report.note">會附上 CopyC 的版本與日誌，不含你複製的內容、檔案名稱或密碼。</p>
+          <p class="rp-status" id="rp-status" aria-live="polite"></p>
+        </div>
+        <div class="rp-actions">
+          <button type="button" class="btn" id="rp-skip"></button>
+          <button type="submit" class="btn btn-primary" id="rp-send"></button>
+        </div>
+      </form>
     </div>
     <!-- 首次使用引導：全新安裝第一次開啟時顯示，也可以從「一般」重新開啟 -->
     <div class="ob" id="ob" hidden role="dialog" aria-modal="true" aria-labelledby="ob-heading">

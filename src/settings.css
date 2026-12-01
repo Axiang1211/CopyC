@@ -2727,3 +2727,71 @@ body[data-platform="macos"] .spot-br {
 .name-input::placeholder {
   color: var(--text-3);
 }
+
+/* 錯誤回報視窗（沿用新手引導的遮罩與卡片） */
+.rp-card {
+  width: min(520px, 100%);
+}
+.rp-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 26px 28px 8px;
+  overflow: auto;
+}
+.rp-body h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.rp-lead,
+.rp-note,
+.rp-status {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+.rp-lead {
+  color: var(--text);
+  font-size: 14.5px;
+}
+.rp-status:empty {
+  display: none;
+}
+.rp-status.is-error {
+  color: var(--danger, #dc2626);
+}
+.rp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.rp-field textarea,
+.rp-field input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  resize: vertical;
+  outline: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.rp-field textarea:focus,
+.rp-field input:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 4px var(--brand-soft);
+}
+.rp-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 16px 28px 24px;
+}

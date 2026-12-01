@@ -36,6 +36,7 @@ pub async fn run(app: AppHandle) {
         if c.signed_in && c.live && c.lan {
             if let Err(e) = serve(&app, &cloud, &mut config).await {
                 eprintln!("copyc: 區域網路直傳暫停：{e}");
+                crate::diag::log("lan", &format!("paused: {e}"));
                 if cloud.lan.clear() {
                     cloud.changed();
                 }

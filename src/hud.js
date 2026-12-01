@@ -57,6 +57,11 @@ function render(ev) {
   fill(titleEl, view.title);
   fill(detailEl, view.detail);
   const action = ev.action;
+  if (action?.kind === 'report') {
+    // CopyC 發生問題：詢問要不要回報
+    fill(titleEl, [seg(t('hud.problem'), 'strong')]);
+    fill(detailEl, [seg(t(`report.kind.${action.problem}`))]);
+  }
   if (action?.kind === 'download') {
     // 其他裝置經由 Google Drive 傳來的檔案
     fill(titleEl, [seg(t('hud.incoming', action.from)), seg(ev.payload.first, 'strong')]);
@@ -64,7 +69,7 @@ function render(ev) {
   }
   act.hidden = !action;
   act.classList.remove('is-busy');
-  act.textContent = action ? t(action.kind === 'download' ? 'hud.download' : 'hud.sendTo') : '';
+  act.textContent = action ? t({ download: 'hud.download', report: 'hud.report' }[action.kind] ?? 'hud.sendTo') : '';
   if (view.badge) {
     badgeEl.textContent = view.badge;
     badgeEl.hidden = false;
@@ -273,6 +278,11 @@ act.addEventListener('click', async () => {
   if (action.kind === 'send') {
     if (picking) return stopPicking();
     return pickPeer();
+  }
+  if (action.kind === 'report') {
+    invoke('report_open', { id: action.id }).catch(() => {});
+    hovering = false;
+    return leave();
   }
   act.classList.add('is-busy');
   const err = await invoke('transfer_download', { mid: action.mid }).then(

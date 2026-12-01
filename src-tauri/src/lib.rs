@@ -4,6 +4,8 @@ mod autostart;
 mod classify;
 mod cloud;
 mod commands;
+mod diag;
+mod diag_core;
 mod history;
 mod hud;
 mod i18n;
@@ -57,6 +59,10 @@ pub fn run() {
             commands::cloud_sign_out,
             commands::cloud_sync_now,
             commands::cloud_refresh,
+            commands::report_open,
+            commands::report_pending,
+            commands::report_send,
+            commands::report_dismiss,
             commands::cloud_delete_all,
             commands::remote_data,
             commands::open_notice,
@@ -116,6 +122,8 @@ pub fn run() {
             let config_dir = app.path().app_config_dir()?;
             let cloud = cloud::Cloud::new(app.handle().clone(), config_dir, &app.state::<AppState>().settings.lock());
             app.manage(cloud);
+            // 錯誤回報：日誌與當機紀錄（上次當機的話稍後詢問要不要回報）
+            diag::init(app.handle());
             cloud::start(app.handle());
 
             let handle = app.handle();

@@ -172,6 +172,7 @@ fn merge(store: &History, day: &DayFile) -> Result<bool, CloudError> {
 
 fn db(e: rusqlite::Error) -> CloudError {
     eprintln!("copyc: 同步時讀寫歷史資料庫失敗：{e}");
+    crate::diag::error("sync", "sync.history", &format!("history database: {e}"));
     CloudError::Network
 }
 

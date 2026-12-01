@@ -135,6 +135,7 @@ pub async fn run(app: AppHandle) {
         if enabled(&cloud) {
             if let Err(e) = serve(&app, &cloud).await {
                 eprintln!("copyc: 藍牙互傳暫停：{e}");
+                crate::diag::log("ble", &format!("paused: {e}"));
                 *cloud.ble.state.lock() = BleState::NoAdapter;
                 cloud.changed();
             }
@@ -225,6 +226,12 @@ async fn serve(app: &AppHandle, cloud: &Cloud) -> Result<(), String> {
             let cloud = app.state::<Cloud>();
             if let Err(e) = result {
                 eprintln!("copyc: 藍牙連線結束：{e}");
+                // 手機離開範圍或關掉 App 是正常的斷線，不算錯誤
+                if e == "disconnected" {
+                    crate::diag::log("ble", "link closed: disconnected");
+                } else {
+                    crate::diag::error("ble", &crate::diag_core::code_from("ble", &e), &e);
+                }
                 *cloud.ble.last_error.lock() = Some(e.chars().take(120).collect());
             }
             let _ = peripheral.disconnect().await;

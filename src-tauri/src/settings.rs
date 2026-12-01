@@ -111,6 +111,8 @@ pub struct Settings {
     pub cloud_ble: bool,
     /// 其他裝置上顯示的這台電腦名稱；空字串表示用系統的電腦名稱。
     pub device_name: String,
+    /// 出錯時沒有選「回報」的話，自動匿名上傳錯誤報告（不含複製的內容）。
+    pub error_reports: bool,
     /// 其他電腦傳來的檔案存放位置；空字串表示「下載/CopyC」。
     pub transfer_dir: String,
     /// 收到檔案後放進剪貼簿（單張圖片放圖片本身，其他放檔案），馬上就能貼上。
@@ -159,6 +161,7 @@ impl Default for Settings {
             cloud_lan: true,
             cloud_ble: true,
             device_name: String::new(),
+            error_reports: true,
             transfer_dir: String::new(),
             transfer_clipboard: true,
             transfer_remote_mb: 100,

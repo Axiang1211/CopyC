@@ -188,6 +188,30 @@ pub fn cloud_sync_now(cloud: tauri::State<'_, Cloud>) {
     cloud.sync_now();
 }
 
+/* ---------------- 錯誤回報 ---------------- */
+
+/// 通知框的「回報…」：打開偏好設定的回報視窗。
+#[tauri::command]
+pub fn report_open(app: AppHandle, id: u64) {
+    crate::settings_window::open_at(&app, &format!("report-{id}"));
+}
+
+/// 回報視窗要顯示的內容（id 0＝使用者自己按「回報問題」）。
+#[tauri::command]
+pub fn report_pending(app: AppHandle, id: u64) -> crate::diag::Pending {
+    crate::diag::pending(&app, id)
+}
+
+#[tauri::command]
+pub async fn report_send(app: AppHandle, id: u64, description: String, email: String) -> Result<(), String> {
+    crate::diag::send(&app, id, description, email).await
+}
+
+#[tauri::command]
+pub fn report_dismiss(app: AppHandle, id: u64) {
+    crate::diag::dismiss(&app, id);
+}
+
 /// 偏好設定左下角的「重新整理」。
 #[tauri::command]
 pub fn cloud_refresh(cloud: tauri::State<'_, Cloud>) {

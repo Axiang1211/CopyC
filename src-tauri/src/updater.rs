@@ -102,7 +102,10 @@ async fn check(app: &AppHandle) -> Checked {
                             *app.state::<Updater>().ready.lock() = Some((update, bytes));
                             let _ = app.emit("overview:changed", ());
                         }
-                        Err(e) => eprintln!("copyc: 無法下載更新：{e}"),
+                        Err(e) => {
+                            eprintln!("copyc: 無法下載更新：{e}");
+                            crate::diag::log("update", &format!("download failed: {e}"));
+                        }
                     }
                     app.state::<Updater>().downloading.store(false, Ordering::SeqCst);
                 });
@@ -112,6 +115,7 @@ async fn check(app: &AppHandle) -> Checked {
         Ok(None) => Checked::Latest,
         Err(e) => {
             eprintln!("copyc: 無法檢查自動更新：{e}");
+            crate::diag::log("update", &format!("check failed: {e}"));
             match latest_version(app).await {
                 Ok(Some(version)) => {
                     found(app, &version);
@@ -134,6 +138,7 @@ async fn check_store(app: &AppHandle) -> Checked {
         Ok(Ok(_)) => Checked::Latest,
         Ok(Err(e)) => {
             eprintln!("copyc: 無法向 Microsoft Store 檢查更新：{e}");
+            crate::diag::log("update", &format!("store check failed: {e}"));
             Checked::Failed
         }
         Err(_) => Checked::Failed,
@@ -159,6 +164,7 @@ pub async fn install_from_store(app: &AppHandle) -> bool {
         Ok(Ok(done)) => done,
         Ok(Err(e)) => {
             eprintln!("copyc: Microsoft Store 無法更新：{e}");
+            crate::diag::error("update", "update.store", &format!("store install failed: {e}"));
             platform::open_url(platform::STORE_PAGE);
             false
         }
@@ -212,6 +218,7 @@ pub fn install(app: &AppHandle) -> bool {
         }
         Err(e) => {
             eprintln!("copyc: 無法安裝更新：{e}");
+            crate::diag::error("update", "update.install", &format!("install failed: {e}"));
             let _ = app.emit("overview:changed", ());
             false
         }

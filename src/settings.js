@@ -1706,12 +1706,78 @@ $('#tx-go-sync').addEventListener('click', () => goTo('sync'));
 
 /** 捲到某一段（系統匣的「傳送檔案…」會帶 #transfer 打開）。 */
 function goTo(id) {
+  // 通知框的「回報…」：report-<編號>
+  if (id.startsWith('report-')) return openReport(Number(id.slice(7)) || 0);
   const target = document.getElementById(id);
   if (!target?.classList.contains('section')) return;
   holdNav();
   scroller.scrollTo({ top: target.offsetTop - 70, behavior: 'smooth' });
   activate(id);
 }
+
+/* ---------------- 錯誤回報 ---------------- */
+
+let reportId = 0;
+
+async function openReport(id) {
+  const p = await invoke('report_pending', { id }).catch(() => null);
+  reportId = p?.id ?? 0;
+  const manual = !reportId;
+  $('#rp-lead').textContent = manual ? t('report.manualLead') : t('report.errorLead', t(`report.kind.${p.kind}`));
+  $('#rp-desc').value = '';
+  $('#rp-email').value = p?.email ?? '';
+  $('#rp-skip').textContent = t(manual ? 'report.cancel' : 'report.skip');
+  $('#rp-send').textContent = t(manual ? 'report.submit' : 'report.send');
+  setReportStatus('');
+  $('#rp-send').disabled = false;
+  $('#rp').hidden = false;
+  requestAnimationFrame(() => $('#rp-desc').focus());
+}
+
+function setReportStatus(text, error = false) {
+  const s = $('#rp-status');
+  s.textContent = text;
+  s.classList.toggle('is-error', error);
+}
+
+function skipReport() {
+  if (reportId) invoke('report_dismiss', { id: reportId }).catch(() => {});
+  reportId = 0;
+  $('#rp').hidden = true;
+}
+
+$('#report-open').addEventListener('click', () => openReport(0));
+$('#rp-skip').addEventListener('click', skipReport);
+$('#rp').addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    e.stopPropagation();
+    skipReport();
+  }
+});
+$('#rp-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const send = $('#rp-send');
+  if (send.disabled) return;
+  send.disabled = true;
+  setReportStatus(t('report.sending'));
+  const ok = await invoke('report_send', {
+    id: reportId,
+    description: $('#rp-desc').value,
+    email: $('#rp-email').value,
+  }).then(
+    () => true,
+    () => false,
+  );
+  if (ok) {
+    reportId = 0;
+    setReportStatus(t('report.sent'));
+    setTimeout(() => ($('#rp').hidden = true), 1400);
+  } else {
+    // 失敗：報告還在這個視窗裡，可以再按一次
+    setReportStatus(t('report.failed'), true);
+    send.disabled = false;
+  }
+});
 
 // 把檔案拖進偏好設定的任何地方：直接傳給選好的電腦
 function listenDrops() {

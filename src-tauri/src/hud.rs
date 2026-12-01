@@ -93,6 +93,8 @@ pub enum Action {
     Send,
     /// 其他裝置經由 Google Drive 傳來檔案：「下載」
     Download { mid: String, from: String, size: u64 },
+    /// CopyC 發生問題：「回報…」打開偏好設定的回報視窗
+    Report { id: u64, problem: String },
 }
 
 /// 有按鈕的通知框至少停留這麼久，來得及把游標移過去。
@@ -248,6 +250,34 @@ pub fn incoming_file(app: &AppHandle, mid: &str, name: &str, size: u64, from: &s
             1
         };
         present(&app, &clip, count, &settings, false, Some(action));
+    });
+}
+
+/// CopyC 發生問題：通知框詢問要不要回報（暫停提示時不顯示，之後照設定處理）。
+pub fn problem(app: &AppHandle, id: u64, kind: &str) {
+    let settings = app.state::<AppState>().settings.lock().clone();
+    if settings.paused {
+        return;
+    }
+    let clip = Clip {
+        payload: Payload::Generic { label: "content".into() },
+        hash: rand::random(),
+        source: None,
+        entry: None,
+        share: None,
+        via: None,
+    };
+    let action = Action::Report { id, problem: kind.to_string() };
+    let app = app.clone();
+    std::thread::spawn(move || {
+        {
+            let state = app.state::<AppState>();
+            let mut h = state.hud.lock();
+            h.count = 1;
+            h.last_hash = Some(clip.hash);
+            h.last_at = Some(Instant::now());
+        }
+        present(&app, &clip, 1, &settings, false, Some(action));
     });
 }
 

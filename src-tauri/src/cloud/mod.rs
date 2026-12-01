@@ -258,6 +258,16 @@ impl Cloud {
     }
 
     /// 設定變了（開關）時呼叫，讓背景工作開始或停止。
+    /// 這台電腦的裝置編號（16 位十六進位，錯誤報告也用它）。
+    pub fn device_id(&self) -> &str {
+        &self.device_id
+    }
+
+    /// 登入同步的 Google 帳號 email（沒登入是 None）。
+    pub fn account_email(&self) -> Option<String> {
+        self.account.lock().as_ref().map(|a| a.email.clone())
+    }
+
     /// 這台電腦在其他裝置上顯示的名稱。
     pub fn name(&self) -> String {
         self.device_name.lock().clone()
