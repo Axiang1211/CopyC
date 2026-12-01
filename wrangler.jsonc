@@ -24,5 +24,7 @@
   ],
   // GOOGLE_CLIENT_ID、錯誤回報的 REPORT_TO／MAIL_FROM／ACCESS_TEAM／ACCESS_AUD 都在 Cloudflare 主控台設定，
   // 部署時保留，不寫進原始碼（見 docs/error-reports.md）
-  "keep_vars": true
+  "keep_vars": true,
+  // 錯誤回報的通知信（Email Routing）：只能寄到已驗證的目的地地址；收件人在祕密 REPORT_TO
+  "send_email": [{ "name": "MAIL" }]
 }

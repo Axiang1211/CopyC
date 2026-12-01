@@ -80,7 +80,7 @@ async function api(request, env) {
   }
   if (path === '/api/issues') {
     if (request.method !== 'GET') return json({ error: 'method' }, 405);
-    return json(await reportsDb(env).publicIssues(), 200, { 'Cache-Control': 'public, max-age=60' });
+    return json(await reportsDb(env).publicIssues(), 200, { 'Cache-Control': 'public, max-age=60', 'X-CopyC-Reports': '1' });
   }
   return json({ error: 'not_found' }, 404);
 }
