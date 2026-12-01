@@ -16,8 +16,15 @@ val tauriProperties = Properties().apply {
 
 android {
     compileSdk = 37
-    // 用 CI 準備好的 NDK 去掉原生程式的符號（Play 用的符號表另外包進 AAB）
-    System.getenv("NDK_HOME")?.let { ndkPath = it }
+    // 用 CI 準備好的 NDK 去掉原生程式的符號（Play 用的符號表另外包進 AAB）。
+    // ndkVersion 必須和 ndkPath 那一版一致，不然 AGP 不會用它（也就不會去掉符號、不會產生符號表）。
+    System.getenv("NDK_HOME")?.let { home ->
+        ndkPath = home
+        File(home, "source.properties").takeIf { it.exists() }?.readLines()
+            ?.firstOrNull { it.startsWith("Pkg.Revision") }
+            ?.substringAfter("=")?.trim()
+            ?.let { ndkVersion = it }
+    }
     namespace = "top.dreamsworld.copyc"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
