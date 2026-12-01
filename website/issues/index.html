@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>問題列表 — CopyC</title>
+    <meta name="description" content="CopyC 使用者回報的問題與處理進度：✗ 已知、正在處理；✓ 已解決。" />
+    <link rel="canonical" href="https://www.copyc.app.dreamsworld.top/issues/" />
+    <link rel="alternate" hreflang="zh-Hant" href="https://www.copyc.app.dreamsworld.top/issues/" />
+    <link rel="alternate" hreflang="en" href="https://www.copyc.app.dreamsworld.top/en/issues/" />
+    <meta name="theme-color" content="#2A1C14" />
+    <link rel="icon" href="/assets/logo.svg" type="image/svg+xml" />
+    <link rel="icon" href="/assets/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/styles.css" />
+    <script type="module" src="/issues.js"></script>
+  </head>
+  <body>
+    <header class="legal-top gutter">
+      <a class="legal-brand" href="/"><img src="/assets/logo.svg" alt="" width="36" height="36" />CopyC</a>
+      <nav aria-label="頁面導覽">
+        <a href="/">首頁</a>
+        <a href="/#download">下載</a>
+        <a class="lang" href="/en/issues/" lang="en">English</a>
+      </nav>
+    </header>
+
+    <main class="legal" data-lang="zh-Hant">
+      <div class="legal-hero">
+        <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>問題列表</p>
+        <h1>大家遇到的問題，和處理進度。</h1>
+        <p class="legal-lead">CopyC 出錯時會詢問你要不要回報（可以在設定關閉自動上傳）。同一種問題會合併成一列。<b>✗</b> 表示已經看到、正在處理；<b>✓</b> 表示已經解決，更新到列出的版本或更新的版本即可。</p>
+        <p class="legal-updated">這裡只公開問題的標題、平台、版本、次數與狀態；你的 email、問題簡述與日誌只有開發者看得到。</p>
+      </div>
+      <div class="issues-filter" role="group" aria-label="篩選">
+        <button type="button" class="on" data-f="all">全部</button>
+        <button type="button" data-f="seen">✗ 處理中</button>
+        <button type="button" data-f="fixed">✓ 已解決</button>
+      </div>
+      <div class="issues" id="issues" aria-live="polite"><p class="issues-empty">載入中…</p></div>
+      <p class="issues-more">沒找到你的問題？在 App 的「回報問題」送出，或到 <a href="https://github.com/Axiang1211/CopyC/issues" rel="noopener">GitHub</a> 告訴我們。</p>
+    </main>
+
+    <footer class="footer gutter">
+      <div class="footer-brand">
+        <img src="/assets/logo.svg" alt="" width="44" height="44" />
+        <div>
+          <b>CopyC</b>
+          <span>Copy 通 Kopi・每一次複製，都有回應。</span>
+        </div>
+      </div>
+      <nav class="footer-links" aria-label="頁尾連結">
+        <a href="/#download">下載</a>
+        <a href="https://github.com/Axiang1211/CopyC" rel="noopener">GitHub</a>
+        <a href="https://github.com/Axiang1211/CopyC/issues" rel="noopener">回報問題</a>
+        <a href="/privacy/">隱私權政策</a>
+        <a href="/terms/">使用條款</a>
+        <a href="/issues/">問題列表</a>
+      </nav>
+      <p class="footer-copy">© <span class="num">2026</span> DreamsWorld · copyc.app.dreamsworld.top</p>
+    </footer>
+  </body>
+</html>

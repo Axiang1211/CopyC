@@ -2,12 +2,18 @@
 // 只有 /assets/video/* 與 /sync/* 會先經過這裡（見 wrangler.jsonc 的 run_worker_first）。
 // - /assets/video/*：靜態資產不支援 Range 請求，而 iOS / macOS 的 Safari 播放 MP4 一定要分段下載，所以在這裡補上 206。
 // - /sync/ws：App 的即時同步中繼（見 relay.js）。
+// - /api/report、/api/issues：錯誤回報與官網的問題列表（見 reports.js）。
+// - /admin/：錯誤回報後台，只有通過 Cloudflare Access 才看得到（見 access.js）。
 
 import { googleKeys, verifyIdToken } from './google-jwt.js';
 import { isJwt, verifyAccessToken } from './google-access.js';
 import { deviceParam } from './relay-route.js';
+import { LIMITS, parseReport } from './reports-core.js';
+import { accessConfig, accessKeys, verifyAccess } from './access.js';
+import { ADMIN_CSS, ADMIN_HTML, ADMIN_JS } from './admin-page.js';
 
 export { Relay } from './relay.js';
+export { Reports } from './reports.js';
 
 const RANGE = /^bytes=(\d*)-(\d*)$/;
 
@@ -36,9 +42,120 @@ async function sync(request, env) {
   return room.fetch(new Request(inner, { headers: { Upgrade: 'websocket' } }));
 }
 
+/* ---------------- 錯誤回報 ---------------- */
+
+const json = (data, status = 200, headers = {}) =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers },
+  });
+
+const reportsDb = (env) => env.REPORTS.get(env.REPORTS.idFromName('global'));
+
+/** 只存來源 IP 的雜湊（頻率限制用），不存 IP 本身。 */
+async function hashIp(ip) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`copyc-ip-1:${ip}`));
+  return [...new Uint8Array(digest).slice(0, 12)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function api(request, env) {
+  const path = new URL(request.url).pathname;
+  if (!env.REPORTS) return json({ error: 'not_configured' }, 503);
+  if (path === '/api/report') {
+    if (request.method !== 'POST') return json({ error: 'method' }, 405);
+    if (Number(request.headers.get('Content-Length') ?? 0) > LIMITS.body) return json({ error: 'too_large' }, 413);
+    const text = await request.text();
+    if (text.length > LIMITS.body) return json({ error: 'too_large' }, 413);
+    let body;
+    try {
+      body = JSON.parse(text);
+    } catch {
+      return json({ error: 'bad_json' }, 400);
+    }
+    const parsed = parseReport(body);
+    if (!parsed.ok) return json({ error: parsed.error }, 400);
+    const ip = request.headers.get('CF-Connecting-IP');
+    const result = await reportsDb(env).addReport(parsed.report, ip ? await hashIp(ip) : '');
+    return json(result, result.ok ? 200 : 429);
+  }
+  if (path === '/api/issues') {
+    if (request.method !== 'GET') return json({ error: 'method' }, 405);
+    return json(await reportsDb(env).publicIssues(), 200, { 'Cache-Control': 'public, max-age=60' });
+  }
+  return json({ error: 'not_found' }, 404);
+}
+
+const ADMIN_CSP =
+  "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+
+function adminAsset(body, type) {
+  return new Response(body, {
+    headers: {
+      'Content-Type': `${type}; charset=utf-8`,
+      'Cache-Control': 'no-store',
+      'Content-Security-Policy': ADMIN_CSP,
+      'X-Frame-Options': 'DENY',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'no-referrer',
+      'X-Robots-Tag': 'noindex',
+    },
+  });
+}
+
+async function admin(request, env) {
+  const url = new URL(request.url);
+  const cfg = accessConfig(env);
+  if (!cfg || !env.REPORTS) {
+    return new Response('後台尚未設定：請依 docs/error-reports.md 設定 Cloudflare Access。', {
+      status: 503,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8', 'X-Robots-Tag': 'noindex' },
+    });
+  }
+  let who = null;
+  try {
+    who = await verifyAccess(request.headers.get('Cf-Access-Jwt-Assertion') ?? '', { ...cfg, keys: await accessKeys(cfg.certs) });
+  } catch {
+    return new Response('Upstream error', { status: 502 });
+  }
+  if (!who) return new Response('Forbidden', { status: 403 });
+
+  const path = url.pathname;
+  if (path === '/admin') return Response.redirect(`${url.origin}/admin/`, 302);
+  if (path === '/admin/') return adminAsset(ADMIN_HTML, 'text/html');
+  if (path === '/admin/app.js') return adminAsset(ADMIN_JS, 'text/javascript');
+  if (path === '/admin/app.css') return adminAsset(ADMIN_CSS, 'text/css');
+  if (!path.startsWith('/admin/api/')) return new Response('Not found', { status: 404 });
+
+  const db = reportsDb(env);
+  const action = path.slice('/admin/api/'.length);
+  if (request.method === 'GET') {
+    if (action === 'overview') return json({ ...(await db.adminOverview()), who });
+    if (action === 'reports') return json(await db.adminReports(url.searchParams.get('sig') ?? ''));
+    if (action === 'report') return json(await db.adminReport(url.searchParams.get('id') ?? ''));
+    return json({ error: 'not_found' }, 404);
+  }
+  if (request.method !== 'POST') return json({ error: 'method' }, 405);
+  // 只接受從後台頁面本身送出的修改
+  if (request.headers.get('Origin') !== url.origin) return json({ error: 'origin' }, 403);
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: 'bad_json' }, 400);
+  }
+  const sig = String(body?.sig ?? '');
+  if (action === 'status') return json({ ok: await db.setStatus(sig, String(body?.status ?? '')) });
+  if (action === 'read') return json({ ok: await db.markRead(sig) });
+  if (action === 'delete') return json({ ok: await db.deleteIssue(sig) });
+  return json({ error: 'not_found' }, 404);
+}
+
 export default {
   async fetch(request, env) {
-    if (new URL(request.url).pathname.startsWith('/sync/')) return sync(request, env);
+    const path = new URL(request.url).pathname;
+    if (path.startsWith('/sync/')) return sync(request, env);
+    if (path.startsWith('/api/')) return api(request, env);
+    if (path === '/admin' || path.startsWith('/admin/')) return admin(request, env);
     const res = await env.ASSETS.fetch(request);
     const range = request.headers.get('Range');
     if (!range || res.status !== 200) return res;

@@ -8,13 +8,21 @@
     "directory": "./website",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/assets/video/*", "/sync/*"]
+    "run_worker_first": ["/assets/video/*", "/sync/*", "/api/*", "/admin", "/admin/*"]
   },
   // 即時同步：每個 Google 帳號一個房間（worker/relay.js）
+  // 錯誤回報：全站一個資料庫（worker/reports.js）
   "durable_objects": {
-    "bindings": [{ "name": "RELAY", "class_name": "Relay" }]
+    "bindings": [
+      { "name": "RELAY", "class_name": "Relay" },
+      { "name": "REPORTS", "class_name": "Reports" }
+    ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Relay"] }],
-  // GOOGLE_CLIENT_ID 在 Cloudflare 主控台設定，部署時保留，不寫進原始碼
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Relay"] },
+    { "tag": "v2", "new_sqlite_classes": ["Reports"] }
+  ],
+  // GOOGLE_CLIENT_ID、錯誤回報的 REPORT_TO／MAIL_FROM／ACCESS_TEAM／ACCESS_AUD 都在 Cloudflare 主控台設定，
+  // 部署時保留，不寫進原始碼（見 docs/error-reports.md）
   "keep_vars": true
 }

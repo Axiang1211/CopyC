@@ -1787,10 +1787,12 @@ a.android-soon:focus-visible {
 }
 .footer-links {
   display: flex;
-  gap: 20px;
+  flex-wrap: wrap;
+  gap: 8px 20px;
 }
 .footer-links a {
   text-decoration: none;
+  white-space: nowrap;
 }
 .footer-links a:hover {
   color: var(--text);
@@ -2262,5 +2264,95 @@ html[lang="en"] .menu-row {
 @media (max-width: 560px) {
   .legal-top nav a:not(.lang) {
     display: none;
+  }
+}
+
+/* ---------------- 問題列表（/issues/） ---------------- */
+.issues-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 32px 0 16px;
+}
+.issues-filter button {
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text);
+  font: 600 14px/1.2 var(--sans);
+  cursor: pointer;
+}
+.issues-filter button.on {
+  background: var(--text);
+  color: var(--paper);
+  box-shadow: none;
+}
+.issues {
+  display: grid;
+  gap: 12px;
+}
+.issue {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 14px;
+  align-items: start;
+  padding: 18px 20px;
+  border-radius: 20px;
+  background: var(--paper);
+  box-shadow: var(--shadow-sm), inset 0 0 0 1px var(--line);
+}
+.issue-status {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font: 700 13px/1.4 var(--sans);
+  white-space: nowrap;
+}
+.issue-status.seen {
+  background: rgba(220, 38, 38, 0.1);
+  color: #b91c1c;
+}
+.issue-status.fixed {
+  background: rgba(16, 185, 129, 0.12);
+  color: #047857;
+}
+.issue-title {
+  margin: 0 0 4px;
+  font: 700 17px/1.45 var(--sans);
+}
+.issue-meta {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 14px;
+}
+.issues-empty {
+  margin: 0;
+  padding: 28px 0;
+  color: var(--text-2);
+  text-align: center;
+}
+.issues-more {
+  margin-top: 24px;
+  color: var(--text-2);
+  font-size: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  .issue-status.seen {
+    background: rgba(248, 113, 113, 0.14);
+    color: #fca5a5;
+  }
+  .issue-status.fixed {
+    background: rgba(52, 211, 153, 0.14);
+    color: #6ee7b7;
+  }
+}
+@media (max-width: 560px) {
+  .issue {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .issue-status {
+    justify-self: start;
   }
 }
