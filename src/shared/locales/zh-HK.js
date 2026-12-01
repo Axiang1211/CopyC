@@ -40,7 +40,7 @@ export default {
   // 偏好設定
   'doc.title': 'CopyC 偏好設定',
   'nav.aria': '偏好設定分類',
-  'brand.tagline': '飲杯 Kopi，複製安心',
+  'brand.tagline': '每一次複製，都有回應',
   'nav.overview': '總覽',
   'nav.display': '顯示同動畫',
   'nav.content': '智能內容',
@@ -188,7 +188,7 @@ export default {
   'reset.btn': '重設',
   'reset.confirm': '再撳一次確認',
   'reset.done': '重設咗 ✓',
-  'about.tagline': '· Copy 通 Kopi——每次複製，都有一杯咖啡回應你。',
+  'about.tagline': '· 每一次複製，都有回應。',
   'about.version': (v, p) => `版本 ${v} · ${p}`,
   "about.device": "呢部電腦：{0}",
   "about.island": "偵測到動態島：螢幕正上方嘅提示會由動態島彈出嚟",
