@@ -16,6 +16,8 @@ val tauriProperties = Properties().apply {
 
 android {
     compileSdk = 37
+    // 用 CI 準備好的 NDK 去掉原生程式的符號（Play 用的符號表另外包進 AAB）
+    System.getenv("NDK_HOME")?.let { ndkPath = it }
     namespace = "top.dreamsworld.copyc"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
@@ -54,6 +56,10 @@ android {
         }
         getByName("release") {
             signingConfig = signingConfigs.getByName(if (hasKeystore) "release" else "debug")
+            // 把原生程式（Rust）的符號表包進 AAB：Play 的當機與 ANR 紀錄才看得懂，也不再出現「沒有上傳除錯符號」的警告
+            ndk {
+                debugSymbolLevel = "SYMBOL_TABLE"
+            }
             optimization {
                enable = true
             }

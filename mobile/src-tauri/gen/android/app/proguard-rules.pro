@@ -21,6 +21,9 @@
 #-renamesourcefileattribute SourceFile
 # CopyCBridge 的方法由 Rust 透過 JNI 依名稱呼叫（見 src/android.rs），R8 看不到這些呼叫，不能刪除或改名
 -keep class top.dreamsworld.copyc.CopyCBridge { *; }
+# 錯誤報告裡的 Kotlin 當機位置要看得懂：保留類別名稱與行號
+-keepnames class top.dreamsworld.copyc.** { *; }
+-keepattributes SourceFile,LineNumberTable
 # 給網頁呼叫的 window.CopyCAndroid（MainActivity）
 -keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;

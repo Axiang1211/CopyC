@@ -43,6 +43,8 @@ class MainActivity : TauriActivity() {
   private val io = Executors.newSingleThreadExecutor()
 
   override fun onCreate(savedInstanceState: Bundle?) {
+    // 當機時留下紀錄，下次開啟詢問要不要回報
+    CopyCBridge.installCrashHandler(applicationContext)
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
     keepIntent(intent)

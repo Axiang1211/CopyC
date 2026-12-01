@@ -8,4 +8,6 @@
     <string name="received_title">"%1$s から届きました（クリップボードに入れました）"</string>
     <string name="file_title">"%1$s からファイルが届きました"</string>
     <string name="file_incoming">"%1$s · 24 時間以内にタップしてダウンロード"</string>
+    <string name="problem_title">"CopyC で問題が発生しました"</string>
+    <string name="problem_text">"タップして開発者に報告"</string>
 </resources>

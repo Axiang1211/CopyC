@@ -1140,3 +1140,63 @@ body.signed .toast {
     transform: rotate(360deg);
   }
 }
+
+/* ---------------- 錯誤回報 ---------------- */
+
+.sheet.report {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 8px 18px 18px;
+}
+.sheet.report h3 {
+  margin: 4px 0 0;
+}
+.report-lead {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.report-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.report-field textarea,
+.report-field input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 400;
+  resize: none;
+  outline: none;
+}
+.report-field textarea:focus,
+.report-field input:focus {
+  border-color: var(--brand);
+}
+.report-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.report-note:empty {
+  display: none;
+}
+.report-note.is-error {
+  color: #dc2626;
+}
+.report-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+}

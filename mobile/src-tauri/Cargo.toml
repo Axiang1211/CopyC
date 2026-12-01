@@ -38,4 +38,5 @@ ndk-context = "0.1"
 codegen-units = 1
 lto = true
 opt-level = "s"
-strip = true
+# 保留符號表（不含完整除錯資訊）：Android 打包時會另外去掉，並把符號表包進 AAB 給 Play 的當機紀錄用
+strip = false

@@ -10,4 +10,6 @@
     <string name="received_title">"Received from %1$s — on your clipboard"</string>
     <string name="file_title">"%1$s sent you a file"</string>
     <string name="file_incoming">"%1$s · tap to download within 24 hours"</string>
+    <string name="problem_title">"Something went wrong in CopyC"</string>
+    <string name="problem_text">"Tap to report it to the developer"</string>
 </resources>

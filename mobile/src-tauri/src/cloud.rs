@@ -111,11 +111,13 @@ pub struct Prefs {
     pub remote_mb: u64,
     /// 藍牙互傳：沒有 Wi-Fi 時和附近的電腦互傳文字與小檔案（需要「附近的裝置」權限，使用者開啟時才詢問）
     pub ble: bool,
+    /// 出錯時沒有選「回報」的話，自動匿名上傳錯誤報告
+    pub error_reports: bool,
 }
 
 impl Default for Prefs {
     fn default() -> Self {
-        Prefs { background: false, lan: false, remote_mb: 100, ble: false }
+        Prefs { background: false, lan: false, remote_mb: 100, ble: false, error_reports: true }
     }
 }
 
@@ -334,6 +336,16 @@ impl Cloud {
         self.apply_background();
         self.lan_wake.notify_one();
         self.changed();
+    }
+
+    /// 畫面在前景（看得到 App）。
+    pub(crate) fn is_foreground(&self) -> bool {
+        self.foreground.load(Ordering::Relaxed)
+    }
+
+    /// 登入的 Google 帳號 email。
+    pub(crate) fn account_email(&self) -> Option<String> {
+        self.account.lock().as_ref().map(|a| a.email.clone())
     }
 
     pub(crate) fn hw(&self) -> &str {

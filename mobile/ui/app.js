@@ -251,6 +251,7 @@ async function refresh() {
   $('#pref-bg').checked = status.prefs.background;
   $('#pref-lan').checked = status.prefs.lan;
   $('#pref-ble').checked = !!status.prefs.ble;
+  $('#pref-reports').checked = status.prefs.errorReports !== false;
   // 藍牙：沒有權限（或藍牙關著）時提示；連上電腦時顯示幾台
   const bleNote = $('#ble-note');
   const bleNeed = status.prefs.ble && bridge && !bridge.hasBluetooth?.();
@@ -351,6 +352,7 @@ function savePrefs() {
       lan: $('#pref-lan').checked,
       ble: $('#pref-ble').checked,
       remoteMb: Number($('#pref-remote').value) || 100,
+      errorReports: $('#pref-reports').checked,
     },
   });
 }
@@ -363,6 +365,7 @@ $('#pref-lan').addEventListener('change', (e) => {
   if (e.target.checked && bridge && !bridge.hasLocalNetwork()) bridge.requestLocalNetwork();
   savePrefs();
 });
+$('#pref-reports').addEventListener('change', savePrefs);
 $('#pref-ble').addEventListener('change', (e) => {
   if (e.target.checked && bridge && !bridge.hasBluetooth?.()) bridge.requestBluetooth?.();
   savePrefs();
@@ -799,6 +802,87 @@ listen('files', () => {
   filesTimer = setTimeout(refreshFiles, 80);
 });
 
+/* ---------------- 錯誤回報 ---------------- */
+
+const reportSheet = $('#report-sheet');
+let reportId = 0;
+let reportOpen = false;
+
+async function openReport(id) {
+  if (reportOpen) return;
+  reportOpen = true;
+  const p = await invoke('report_pending', { id }).catch(() => null);
+  reportId = p?.id ?? 0;
+  const manual = !reportId;
+  $('#report-lead').textContent = manual
+    ? T['report.manualLead']
+    : T['report.errorLead'](T[`report.kind.${p.kind}`] ?? T['report.kind.other']);
+  $('#report-desc').value = '';
+  $('#report-email').value = p?.email ?? '';
+  $('#report-skip').textContent = T[manual ? 'report.cancel' : 'report.skip'];
+  $('#report-send').textContent = T[manual ? 'report.submit' : 'report.send'];
+  $('#report-send').disabled = false;
+  reportStatus('');
+  reportSheet.hidden = false;
+  requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('sheet-open')));
+}
+
+function reportStatus(text, error = false) {
+  const s = $('#report-status');
+  s.textContent = text;
+  s.classList.toggle('is-error', error);
+}
+
+function closeReport() {
+  reportOpen = false;
+  document.body.classList.remove('sheet-open');
+  setTimeout(() => (reportSheet.hidden = true), 380);
+}
+
+function skipReport() {
+  if (reportId) invoke('report_dismiss', { id: reportId }).catch(() => {});
+  reportId = 0;
+  closeReport();
+}
+
+$('#report-open').addEventListener('click', () => openReport(0));
+$('#report-skip').addEventListener('click', skipReport);
+$('#report-scrim').addEventListener('click', skipReport);
+$('#report-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const send = $('#report-send');
+  if (send.disabled) return;
+  send.disabled = true;
+  reportStatus(T['report.sending']);
+  const ok = await invoke('report_send', {
+    id: reportId,
+    description: $('#report-desc').value,
+    email: $('#report-email').value,
+  }).then(
+    () => true,
+    () => false,
+  );
+  if (ok) {
+    reportId = 0;
+    closeReport();
+    toast(T['report.sent']);
+  } else {
+    reportStatus(T['report.failed'], true);
+    send.disabled = false;
+  }
+});
+
+/** App 打開或回到前景：有還沒回答的問題就詢問。 */
+function askPendingReport() {
+  invoke('report_next')
+    .then((id) => id && openReport(id))
+    .catch(() => {});
+}
+
+listen('problem', (e) => {
+  if (document.visibilityState === 'visible') openReport(e.payload);
+});
+
 /* ---------------- 事件 ---------------- */
 
 listen('status', refresh);
@@ -815,9 +899,11 @@ document.addEventListener('visibilitychange', () => {
   takePending();
   invoke('resume').catch(() => {});
   refresh().then(autoSend);
+  askPendingReport();
 });
 
 renderRecent();
 takePending();
 invoke('resume').catch(() => {});
 refresh().then(autoSend);
+setTimeout(askPendingReport, 1200);

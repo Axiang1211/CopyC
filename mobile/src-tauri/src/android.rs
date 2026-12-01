@@ -49,6 +49,34 @@ mod imp {
         .is_some()
     }
 
+    /// App 在背景時出錯：通知使用者（點了打開 App 再詢問要不要回報）。
+    pub fn notify_problem() {
+        with_bridge(|env, class, ctx| {
+            env.call_static_method(class, "notifyProblem", "(Landroid/content/Context;)V", &[JValue::Object(ctx)])?;
+            Ok(())
+        });
+    }
+
+    fn string_call(name: &str, sig: &str, with_ctx: bool) -> Option<String> {
+        with_bridge(|env, class, ctx| {
+            let args: &[JValue] = if with_ctx { &[JValue::Object(ctx)] } else { &[] };
+            let obj = env.call_static_method(class, name, sig, args)?.l()?;
+            let jstr = jni::objects::JString::from(obj);
+            let text = String::from(env.get_string(&jstr)?);
+            Ok(text)
+        })
+    }
+
+    /// 「Android 14 (SDK 34); Xiaomi 21081111RG」
+    pub fn os_version() -> Option<String> {
+        string_call("osVersion", "()Ljava/lang/String;", false)
+    }
+
+    /// Kotlin 當機紀錄檔的位置。
+    pub fn crash_file() -> Option<String> {
+        string_call("crashFile", "(Landroid/content/Context;)Ljava/lang/String;", true)
+    }
+
     pub fn notify_received(device: &str, preview: &str) {
         with_bridge(|env, class, ctx| {
             let d = env.new_string(device)?;
@@ -196,6 +224,13 @@ mod imp {
     }
     pub fn notify_received(_device: &str, _preview: &str) {}
     pub fn set_background(_on: bool) {}
+    pub fn notify_problem() {}
+    pub fn os_version() -> Option<String> {
+        None
+    }
+    pub fn crash_file() -> Option<String> {
+        None
+    }
     pub fn ble_start(_token: &[u8]) -> bool {
         false
     }

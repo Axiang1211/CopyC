@@ -1,6 +1,7 @@
 //! CopyC Android 版（第 1 階段原型）：用 Google 登入、App 開著時收到電腦傳來的內容就放進剪貼簿，
 //! 以及把手機的剪貼簿（或從分享選單傳來的文字）傳到電腦。
 
+mod diag;
 mod android;
 mod auth;
 mod ble;
@@ -67,6 +68,28 @@ async fn send_text(app: tauri::AppHandle, text: String) -> Result<Sent, CloudErr
 #[tauri::command]
 fn set_prefs(cloud: State<'_, Cloud>, prefs: Prefs) {
     cloud.set_prefs(prefs);
+}
+
+/// 回報畫面的內容（id 0＝使用者自己按「回報問題」）。
+#[tauri::command]
+fn report_pending(app: tauri::AppHandle, id: u64) -> diag::Pending {
+    diag::pending(&app, id)
+}
+
+/// 還沒回答的問題（App 回到前景時詢問）。
+#[tauri::command]
+fn report_next() -> Option<u64> {
+    diag::next()
+}
+
+#[tauri::command]
+async fn report_send(app: tauri::AppHandle, id: u64, description: String, email: String) -> Result<(), String> {
+    diag::send(&app, id, description, email).await
+}
+
+#[tauri::command]
+fn report_dismiss(app: tauri::AppHandle, id: u64) {
+    diag::dismiss(&app, id);
 }
 
 /// 下拉重新整理。
@@ -150,6 +173,10 @@ pub fn run() {
             set_prefs,
             set_device_name,
             refresh_all,
+            report_pending,
+            report_next,
+            report_send,
+            report_dismiss,
             history_cached,
             history_refresh,
             files_status,
@@ -161,6 +188,8 @@ pub fn run() {
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             app.manage(Cloud::new(app.handle().clone(), dir));
+            // 錯誤回報：日誌與當機紀錄（上次當機的話詢問要不要回報）
+            diag::init(app.handle());
             app.manage(files::Files::default());
             app.manage(ble::Ble::default());
             let handle = app.handle().clone();

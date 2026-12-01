@@ -35,6 +35,7 @@ object CopyCBridge {
   private const val CHANNEL_SYNC = "sync"
   private const val CHANNEL_RECEIVED = "received"
   private const val NOTIFY_RECEIVED = 2
+  private const val NOTIFY_PROBLEM = 4
   private val main = Handler(Looper.getMainLooper())
   private var multicastLock: WifiManager.MulticastLock? = null
 
@@ -75,6 +76,62 @@ object CopyCBridge {
       .setPublicVersion(public)
       .build()
     context.getSystemService(NotificationManager::class.java)?.notify(NOTIFY_RECEIVED, notification)
+  }
+
+  /** CopyC 在背景出錯：通知使用者，點了打開 App 詢問要不要回報。 */
+  @JvmStatic
+  fun notifyProblem(context: Context) {
+    if (!canNotify(context)) return
+    ensureChannels(context)
+    val t = text(context)
+    val notification = NotificationCompat.Builder(context, CHANNEL_RECEIVED)
+      .setSmallIcon(R.drawable.ic_notification)
+      .setContentTitle(t.getString(R.string.problem_title))
+      .setContentText(t.getString(R.string.problem_text))
+      .setContentIntent(openApp(context))
+      .setAutoCancel(true)
+      .build()
+    context.getSystemService(NotificationManager::class.java)?.notify(NOTIFY_PROBLEM, notification)
+  }
+
+  /** 錯誤報告用的系統版本與機型（例如「Android 14 (SDK 34); Xiaomi 21081111RG」）。 */
+  @JvmStatic
+  fun osVersion(): String = "Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT}); ${Build.MANUFACTURER} ${Build.MODEL}"
+
+  /** Kotlin 這邊當機的紀錄檔（Rust 下次開啟時讀取並詢問要不要回報）。 */
+  @JvmStatic
+  fun crashFile(context: Context): String = File(context.filesDir, "kotlin-crash.json").path
+
+  /**
+   * Kotlin 程式當機時，把例外存成和 Rust 相同格式的紀錄（diag_core.rs 的 Problem），再交給系統原本的處理。
+   * 只記例外類型、訊息與程式位置，不含剪貼簿內容。
+   */
+  @JvmStatic
+  fun installCrashHandler(context: Context) {
+    val app = context.applicationContext
+    val previous = Thread.getDefaultUncaughtExceptionHandler()
+    if (previous is CrashHandler) return
+    Thread.setDefaultUncaughtExceptionHandler(CrashHandler(app, previous))
+  }
+
+  private class CrashHandler(val context: Context, val previous: Thread.UncaughtExceptionHandler?) : Thread.UncaughtExceptionHandler {
+    override fun uncaughtException(thread: Thread, error: Throwable) {
+      try {
+        val top = error.stackTrace.firstOrNull { it.className.startsWith("top.dreamsworld") } ?: error.stackTrace.firstOrNull()
+        val where = top?.let { "${it.className}.${it.methodName}:${it.lineNumber}" } ?: "unknown"
+        val code = "kotlin." + Integer.toHexString(where.hashCode()).padStart(8, '0')
+        val stack = error.stackTrace.take(30).joinToString("\n") { "  at $it" }
+        val json = org.json.JSONObject()
+          .put("kind", "crash")
+          .put("code", code)
+          .put("message", "${error.javaClass.name}: ${error.message ?: ""} ($where)".take(500))
+          .put("log", "${error.javaClass.name}: ${error.message ?: ""}\n$stack")
+          .put("at", System.currentTimeMillis())
+        File(crashFile(context)).writeText(json.toString())
+      } catch (_: Throwable) {
+      }
+      previous?.uncaughtException(thread, error)
+    }
   }
 
   /** 背景接收：用前景服務讓 App 在背景時保持連線。 */

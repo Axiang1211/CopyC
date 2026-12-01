@@ -8,4 +8,6 @@
     <string name="received_title">"收到 %1$s 傳嚟嘅內容，放咗入剪貼簿"</string>
     <string name="file_title">"%1$s 傳咗檔案過嚟"</string>
     <string name="file_incoming">"%1$s · 24 小時內撳一下下載"</string>
+    <string name="problem_title">"CopyC 出咗問題"</string>
+    <string name="problem_text">"撳呢度回報畀開發者"</string>
 </resources>

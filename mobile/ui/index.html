@@ -129,6 +129,16 @@
           <div><h3 data-i18n="set.remote"></h3><p data-i18n="set.remoteDesc"></p></div>
           <select class="select" id="pref-remote"></select>
         </div>
+        <div class="card setting">
+          <div><h3 data-i18n="set.reports"></h3><p data-i18n="set.reportsDesc"></p></div>
+          <input type="checkbox" class="switch" id="pref-reports">
+        </div>
+        <div class="card">
+          <button class="row-btn press" type="button" id="report-open">
+            <h3 data-i18n="set.report"></h3>
+            <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          </button>
+        </div>
         <div class="card lang-setting" hidden>
           <button class="row-btn lang-open press" type="button">
             <h3 data-i18n="set.lang"></h3>
@@ -154,6 +164,30 @@
       <h3 id="lang-title" data-i18n="set.lang"></h3>
       <div role="listbox" id="lang-options" aria-labelledby="lang-title"></div>
     </div>
+  </div>
+
+  <!-- 錯誤回報：出錯時詢問，或「設定 → 回報問題」 -->
+  <div id="report-sheet" hidden>
+    <div class="sheet-scrim" id="report-scrim"></div>
+    <form class="sheet report" id="report-form" role="dialog" aria-modal="true" aria-labelledby="report-title">
+      <div class="grab"></div>
+      <h3 id="report-title" data-i18n="report.title"></h3>
+      <p class="report-lead" id="report-lead"></p>
+      <label class="report-field">
+        <span data-i18n="report.desc"></span>
+        <textarea id="report-desc" rows="3" maxlength="1000" data-i18n-placeholder="report.descPh"></textarea>
+      </label>
+      <label class="report-field">
+        <span data-i18n="report.email"></span>
+        <input id="report-email" type="email" maxlength="254" autocomplete="email" spellcheck="false">
+      </label>
+      <p class="report-note" data-i18n="report.note"></p>
+      <p class="report-note" id="report-status" aria-live="polite"></p>
+      <div class="report-actions">
+        <button type="button" class="press btn ghost" id="report-skip"></button>
+        <button type="submit" class="press btn primary" id="report-send"></button>
+      </div>
+    </form>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>

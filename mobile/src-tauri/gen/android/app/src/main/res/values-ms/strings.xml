@@ -8,4 +8,6 @@
     <string name="received_title">"Diterima daripada %1$s — dalam papan keratan"</string>
     <string name="file_title">"%1$s menghantar fail"</string>
     <string name="file_incoming">"%1$s · ketik untuk muat turun dalam 24 jam"</string>
+    <string name="problem_title">"Ada masalah dalam CopyC"</string>
+    <string name="problem_text">"Ketik untuk melaporkan kepada pembangun"</string>
 </resources>

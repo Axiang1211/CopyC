@@ -8,4 +8,6 @@
     <string name="received_title">"%1$s에서 받은 내용을 클립보드에 넣었습니다"</string>
     <string name="file_title">"%1$s에서 파일을 보냈습니다"</string>
     <string name="file_incoming">"%1$s · 24시간 안에 탭해서 다운로드"</string>
+    <string name="problem_title">"CopyC에 문제가 발생했습니다"</string>
+    <string name="problem_text">"탭하여 개발자에게 보고"</string>
 </resources>
