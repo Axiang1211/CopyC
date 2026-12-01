@@ -54,12 +54,8 @@ android {
             isDebuggable = true
             isJniDebuggable = true
             isMinifyEnabled = false
-            packaging {
-                jniLibs.keepDebugSymbols.add("*/arm64-v8a/*.so")
-                jniLibs.keepDebugSymbols.add("*/armeabi-v7a/*.so")
-                jniLibs.keepDebugSymbols.add("*/x86/*.so")
-                jniLibs.keepDebugSymbols.add("*/x86_64/*.so")
-            }
+            // 注意：這裡原本有 packaging { jniLibs.keepDebugSymbols … }。packaging 不屬於 buildType，
+            // 寫在這裡其實是設定整個 App，連正式版都不會去掉符號、也不會產生 Play 的符號表，所以拿掉。
         }
         getByName("release") {
             signingConfig = signingConfigs.getByName(if (hasKeystore) "release" else "debug")
