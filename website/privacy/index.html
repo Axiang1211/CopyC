@@ -31,7 +31,7 @@
         <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>隱私權政策</p>
         <h1>你的剪貼簿，由你決定去哪裡。</h1>
         <p class="legal-lead">CopyC 預設完全在本機運作。只有你自己登入 Google 開啟同步時，文字類內容才會<b>先在你的電腦上加密</b>，再傳到你的其他裝置與你自己的 Google Drive；用「互傳檔案」傳送的檔案也一樣，只在<b>你主動傳送</b>時才會加密傳到你自己的裝置。我們不販售、不分享，也看不到你複製或傳送的內容。</p>
-        <p class="legal-updated">政策版本 1.8・最後更新：2026 年 11 月 30 日・適用 CopyC 所有版本（Windows、macOS、Microsoft Store 版、Android 版）</p>
+        <p class="legal-updated">政策版本 1.9・最後更新：2026 年 12 月 2 日・適用 CopyC 所有版本（Windows、macOS、Microsoft Store 版、Android 版）</p>
       </div>
 
       <ul class="legal-points">
@@ -138,6 +138,17 @@
           <p>從 CopyC 1.1.1 起，所有版本（包括 Microsoft Store 版）會在開啟時與之後每 6 小時，從官網（copyc.app.dreamsworld.top）下載一份經過我們簽章的資料檔，內容只有公告、需要遮蔽的密碼管理器名稱、介面文字修正，以及在服務出問題時暫停同步功能的開關；沒有程式碼，簽章不符的檔案不會被採用。這個請求不包含你複製的內容、帳號或任何個人資料；跟一般瀏覽網頁一樣，Cloudflare 會看到你的 IP 位址。</p>
         </section>
         <section>
+          <h2>錯誤報告（2.0.1 版起）</h2>
+          <p>CopyC 出錯時（例如意外關閉、傳送檔案失敗、藍牙連不上、更新失敗），會詢問你要不要回報給開發者。</p>
+          <ul>
+            <li><b>報告內容：</b>錯誤的類型與訊息、CopyC 的版本、作業系統版本（Android 另含手機廠牌與型號）、一個隨機的裝置編號，以及 CopyC 最近的操作日誌。日誌只記錄 CopyC 做了哪些步驟，<b>不含</b>你複製的內容、檔案名稱或密碼；像 email 的文字會在寫入日誌前遮掉。</li>
+            <li><b>你選「回報」時：</b>另外附上你填的問題簡述，以及你同意附上的 email（預設是登入同步的 Google 帳號，可以修改或清空），讓我們可以回覆你。</li>
+            <li><b>你沒有選「回報」時：</b>「自動上傳錯誤報告」開著（預設）就匿名送出，不含簡述與 email；同一種錯誤一天最多詢問兩次、自動送出五次。可以在電腦版「偏好設定 → 一般」或 Android 的「設定」關閉；你也可以隨時用「回報問題」主動回報。</li>
+            <li><b>存放與使用：</b>報告送到我們在 Cloudflare 上的伺服器（copyc.app.dreamsworld.top），只用來找出並修正問題，90 天後自動刪除。為了防止濫用，伺服器只保存來源 IP 的雜湊值，不保存 IP 本身。</li>
+            <li><b>公開的問題列表：</b>開發者確認過的問題，會以標題、平台、版本、次數與處理狀態列在官網的<a href="/issues/">問題列表</a>，不會公開任何報告內容、email 或日誌。</li>
+          </ul>
+        </section>
+        <section>
           <h2>CopyC 不會做的事</h2>
           <ul>
             <li>沒有登入同步時，不會把你複製的內容傳送到網路上；登入同步時，也只會自動傳送加密後的文字類內容。</li>
@@ -163,6 +174,7 @@
           <h2>政策更新</h2>
           <p>每次修改，我們都會更新本頁、提高上方的政策版本號，並在下面的版本紀錄寫明改了什麼。如果你不同意修改後的內容，可以停止使用並解除安裝 CopyC。</p>
           <ul>
+            <li><b>1.9（2026 年 12 月 2 日）：</b>新增「錯誤報告」：出錯時詢問是否回報、報告內容（不含複製的內容、檔名或密碼）、匿名自動上傳與如何關閉、保存 90 天、公開的問題列表；聯絡方式加入 email。</li>
             <li><b>1.8（2026 年 11 月 30 日）：</b>裝置清單：Android 加上由 Android ID 雜湊而成的代碼，用來認出並刪除同一支手機重裝 App 前留下的舊資料。</li>
             <li><b>1.7（2026 年 11 月 29 日）：</b>新增「藍牙互傳」：手機廣播每 10 分鐘更換的帳號暗號（不含名稱或固定識別碼），內容端對端加密、不需要配對；手機不掃描、不使用定位；如何關閉。</li>
             <li><b>1.6（2026 年 11 月 17 日）：</b>配合電腦版 1.2.0 與 Android 版 1.1.0 新增「互傳檔案」：只在你主動傳送時才傳；同一個網路直接加密傳送、不經過任何伺服器；不在同一個網路時加密後暫放在你自己的 Google Drive，24 小時後自動刪除；裝置清單；收件裝置上的保存位置與如何關閉。另外說明 Mac 的型號與鏡頭區只在本機使用。</li>
@@ -176,7 +188,7 @@
         </section>
         <section>
           <h2>聯絡我們</h2>
-          <p>有任何問題，歡迎到 <a href="https://github.com/Axiang1211/CopyC/issues" rel="noopener">GitHub Issues</a> 留言。</p>
+          <p>有任何問題，歡迎寄信到 <a href="mailto:axianggaming1211@gmail.com">axianggaming1211@gmail.com</a>、在 App 裡用「回報問題」，或到 <a href="https://github.com/Axiang1211/CopyC/issues" rel="noopener">GitHub Issues</a> 留言。</p>
         </section>
       </article>
     </main>

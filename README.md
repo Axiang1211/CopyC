@@ -20,6 +20,14 @@ Copy 的發音很像馬來語的 **Kopi**（咖啡），所以它叫 CopyC，也
 
 > **認明官方下載管道**：CopyC 沒有「啟用碼」，也不會透過其他人代售。如果有人在以下管道以外向你收費，或要你付款才能下載，那都不是我們，請不要付款。Windows 版請只從 [Microsoft Store](https://apps.microsoft.com/detail/9PGS1H8Z2N1P) 安裝；Mac 版請從[官網](https://www.copyc.app.dreamsworld.top/)或本頁的 [Releases](https://github.com/Axiang1211/CopyC/releases/latest) 下載。
 
+## 2.0.1 新功能
+
+- **回報問題**：CopyC 出錯時（意外關閉、傳送檔案失敗、藍牙連不上、更新失敗）會詢問要不要回報給開發者；按「回報」可以寫幾句問題簡述，並附上 email 讓開發者回覆你。電腦版從通知框詢問，Android 在 App 裡詢問（在背景時先發通知）。
+- **自動上傳錯誤報告**：沒有選「回報」時，匿名送出錯誤報告（不含複製的內容、檔名或密碼），可以在電腦版「偏好設定 → 一般」或 Android「設定」關閉。也可以隨時用「回報問題」主動回報。
+- **問題列表**：開發者確認過的問題與處理進度公開在[官網的問題列表](https://www.copyc.app.dreamsworld.top/issues/)。
+- **修正**：「傳送到」不再出現同一支手機重裝 App 前、或改名前留下的舊紀錄。
+- **Android**：Google Play 可以看懂原生程式的當機紀錄（不再出現「沒有上傳除錯符號」的警告）。
+
 ## 2.0.0 新功能（Windows、Mac、Android 統一版本號）
 
 - **藍牙互傳**：沒有 Wi-Fi 時，Android 手機和附近的電腦用藍牙互傳文字與小檔案（1 MB 以內，例如截圖）；大檔案照樣走 Wi-Fi 或 Google Drive。電腦版在「偏好設定 → 同步」、Android 在「設定」開啟。

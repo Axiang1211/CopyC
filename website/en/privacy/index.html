@@ -31,7 +31,7 @@
         <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Privacy Policy</p>
         <h1>Your clipboard goes only where you decide.</h1>
         <p class="legal-lead">By default CopyC works entirely on your computer. Only if you sign in with Google to turn on sync is text content <b>encrypted on your computer first</b> and then sent to your other devices and your own Google Drive. Files you send with Send files work the same way: they are encrypted and go to your own devices <b>only when you choose to send them</b>. We never sell or share anything, and we can't read what you copy or send.</p>
-        <p class="legal-updated">Policy version 1.8 · Last updated: November 30, 2026 · Applies to all versions of CopyC (Windows, macOS, Microsoft Store and Android versions)</p>
+        <p class="legal-updated">Policy version 1.9 · Last updated: December 2, 2026 · Applies to all versions of CopyC (Windows, macOS, Microsoft Store and Android versions)</p>
       </div>
 
       <ul class="legal-points">
@@ -138,6 +138,17 @@
           <p>From CopyC 1.1.1, every version (including the Microsoft Store version) downloads a data file signed by us from our website (copyc.app.dreamsworld.top) when it starts and every 6 hours after that. It only contains notices, names of password managers to mask, corrections to interface text, and switches to pause sync features if a service has a problem; it contains no code, and a file with a wrong signature is never used. The request contains nothing you copied, no account details and no personal data; as with any web request, Cloudflare sees your IP address.</p>
         </section>
         <section>
+          <h2>Error reports (from version 2.0.1)</h2>
+          <p>When something goes wrong in CopyC (for example it closes unexpectedly, a file transfer fails, Bluetooth can’t connect or an update fails), it asks whether you’d like to report it to the developer.</p>
+          <ul>
+            <li><b>What a report contains:</b> the type and message of the error, the CopyC version, the operating system version (on Android also the phone’s maker and model), a random device ID, and CopyC’s recent activity log. The log only records the steps CopyC took — <b>never</b> what you copied, file names or passwords; anything that looks like an email address is masked before it’s written.</li>
+            <li><b>When you choose Report:</b> the report also includes the description you write and the email you agree to include (your signed-in Google account by default, which you can change or clear), so we can reply.</li>
+            <li><b>When you don’t choose Report:</b> if “Send error reports automatically” is on (the default), an anonymous report is sent without any description or email; CopyC asks at most twice a day and sends at most five reports a day for the same kind of error. Turn it off in Preferences → General on desktop or in Settings on Android. You can always send a report yourself with Report a problem.</li>
+            <li><b>Storage and use:</b> reports go to our server on Cloudflare (copyc.app.dreamsworld.top), are used only to find and fix problems, and are deleted after 90 days. To prevent abuse the server keeps only a hash of the sender’s IP address, not the address itself.</li>
+            <li><b>Public list of known issues:</b> issues the developer has confirmed are listed on the website’s <a href="/en/issues/">Known issues</a> page with their title, platform, version, count and status only — never the contents of any report, email or log.</li>
+          </ul>
+        </section>
+        <section>
           <h2>What CopyC never does</h2>
           <ul>
             <li>Without sync, it never sends what you copy over the network; with sync, it only sends encrypted text content automatically.</li>
@@ -163,6 +174,7 @@
           <h2>Changes to this policy</h2>
           <p>Every time this policy changes we update this page, raise the policy version above and describe the change in the version history below. If you don't agree with a revised policy, you can stop using and uninstall CopyC.</p>
           <ul>
+            <li><b>1.9 (December 2, 2026):</b> added “Error reports”: CopyC asks before reporting, what a report contains (never what you copied, file names or passwords), anonymous automatic reports and how to turn them off, 90-day retention, and the public list of known issues; added a contact email.</li>
             <li><b>1.8 (November 30, 2026):</b> device list: Android adds a code hashed from the Android ID to recognize and remove entries the same phone left behind before a reinstall.</li>
             <li><b>1.7 (November 29, 2026):</b> added “Send over Bluetooth”: the phone broadcasts an account code that changes every 10 minutes (no name or fixed identifier); content is end-to-end encrypted with no pairing; the phone doesn't scan or use location; how to turn it off.</li>
             <li><b>1.6 (November 17, 2026):</b> added “Send files” for desktop 1.2.0 and Android 1.1.0: files are only sent when you choose to; directly and encrypted on the same network, never through a server; across networks, encrypted and kept in your own Google Drive for 24 hours, then deleted; the device list; where files are saved on the receiving device and how to turn it off. Also explains that your Mac’s model and camera area are only used locally.</li>
@@ -176,7 +188,7 @@
         </section>
         <section>
           <h2>Contact</h2>
-          <p>Questions are welcome on <a href="https://github.com/Axiang1211/CopyC/issues" rel="noopener">GitHub Issues</a>.</p>
+          <p>Questions are welcome by email at <a href="mailto:axianggaming1211@gmail.com">axianggaming1211@gmail.com</a>, with Report a problem in the app, or on <a href="https://github.com/Axiang1211/CopyC/issues" rel="noopener">GitHub Issues</a>.</p>
         </section>
       </article>
     </main>
