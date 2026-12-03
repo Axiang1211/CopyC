@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Delete your account and data — CopyC</title>
-    <meta name="description" content="How to delete CopyC data on your phone, your computers and Google Drive, and remove CopyC’s access to your Google account." />
+    <meta name="description" content="How to delete your CopyC account and CopyC data on your phone, your computers, Google Drive and our servers." />
     <link rel="canonical" href="https://www.copyc.app.dreamsworld.top/en/delete-data/" />
     <link rel="alternate" hreflang="zh-Hant" href="https://www.copyc.app.dreamsworld.top/delete-data/" />
     <link rel="alternate" hreflang="en" href="https://www.copyc.app.dreamsworld.top/en/delete-data/" />
@@ -30,44 +30,56 @@
       <div class="legal-hero">
         <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Delete your account and data</p>
         <h1>Delete all CopyC data, any time.</h1>
-        <p class="legal-lead">CopyC (developer: DreamsWorld) has no accounts of its own — sync uses your Google account. Our servers <b>don’t store</b> what you copy or your email, so your data lives only on your own devices and in your own Google Drive. Follow the steps below to delete all of it; there’s nothing to request from us.</p>
+        <p class="legal-lead">From version 2.1, CopyC (developer: DreamsWorld) has its own CopyC account, which you can sign in to with Google or Apple. Our servers <b>don’t store</b> what you copy or send; they keep only a small amount of data such as your account and purchase records. Follow the steps below to delete all of it — no need to ask us.</p>
       </div>
 
       <article class="legal-body">
         <section>
-          <h2>1. Delete the backup and encryption key in Google Drive</h2>
+          <h2>1. Delete your CopyC account (from 2.1)</h2>
           <ul>
-            <li>On any computer, open CopyC → <b>Settings → Sync</b> → <b>Delete cloud data</b>. All encrypted history and the key that CopyC keeps in your Google Drive app folder are deleted right away.</li>
-            <li>Without a computer: open <a href="https://drive.google.com/drive/settings" rel="noopener">Google Drive → Settings → Manage apps</a> → CopyC → <b>Options → Delete hidden app data</b>.</li>
+            <li><b>Android:</b> CopyC → <b>Settings → Membership</b> → <b>Delete account</b> at the bottom, then confirm after reading the warning.</li>
+            <li><b>Desktop (Windows, macOS):</b> CopyC → <b>Settings → Sync</b> → <b>Delete account</b>.</li>
+            <li>This deletes your account data on our server (account ID, linked Google/Apple sign-ins and email, every device’s sign-in token, your encryption key fingerprint), your <b>purchase records, membership level and total support</b>, and revokes the Apple authorization; if the device is signed in to Google, CopyC’s data on your Google Drive is deleted too. Every device is signed out. This can’t be undone.</li>
+            <li>If you no longer have a device that can sign in, email <a href="mailto:axianggaming1211@gmail.com">axianggaming1211@gmail.com</a> from your linked email address and ask us to delete your account; we will handle it and reply within 30 days.</li>
+            <li>Deleting your account does <b>not</b> cancel monthly support in the store. Cancel it first on the Google Play, Microsoft account or Apple subscription page.</li>
           </ul>
         </section>
         <section>
-          <h2>2. Delete data on your phone (Android)</h2>
+          <h2>2. Delete the backup and encryption key in Google Drive</h2>
           <ul>
-            <li>In CopyC’s <b>Settings</b> tab, tap <b>Sign out</b>: access is revoked and the sign-in token and history on the phone are deleted.</li>
-            <li>Or uninstall CopyC — all of its data on the phone is deleted with it.</li>
+            <li>Deleting your account already does this. To delete only the cloud data and keep your account: on desktop, CopyC → <b>Settings → Sync</b> → <b>Delete cloud data</b>.</li>
+            <li>Without the desktop app: open <a href="https://drive.google.com/drive/settings" rel="noopener">Google Drive → Settings → Manage apps</a> → CopyC → <b>Options → Delete hidden app data</b>.</li>
           </ul>
         </section>
         <section>
-          <h2>3. Delete data on your computers (Windows, macOS)</h2>
+          <h2>3. Delete data on your phone (Android)</h2>
           <ul>
-            <li>CopyC → <b>Settings → History</b> → <b>Clear</b>; then <b>Sign out</b> under Sync and uninstall.</li>
+            <li>CopyC → <b>Settings → Membership</b> → <b>Sign out</b>: revokes access and deletes the sign-in token, encryption key and history on the phone.</li>
+            <li>Or simply uninstall CopyC; all of the app’s data is deleted with it.</li>
           </ul>
         </section>
         <section>
-          <h2>4. Remove CopyC’s access to your Google account</h2>
+          <h2>4. Delete data on your computers (Windows, macOS)</h2>
           <ul>
-            <li>Open <a href="https://myaccount.google.com/connections" rel="noopener">Google Account → Third-party apps &amp; services</a> → CopyC → <b>Delete all connections</b>.</li>
+            <li>CopyC → <b>Settings → History</b> → <b>Clear</b>; click <b>Sign out</b> in Sync, then uninstall.</li>
+          </ul>
+        </section>
+        <section>
+          <h2>5. Remove CopyC’s access to your Google or Apple account</h2>
+          <ul>
+            <li>Google: open <a href="https://myaccount.google.com/connections" rel="noopener">Google Account → Your connections to third-party apps &amp; services</a> → CopyC → <b>Delete all connections</b>.</li>
+            <li>Apple: open <a href="https://account.apple.com/account/manage" rel="noopener">Apple Account → Sign-In and Security → Sign in with Apple</a> → CopyC → <b>Stop using</b>.</li>
           </ul>
         </section>
         <section>
           <h2>What we keep, and for how long</h2>
           <ul>
-            <li><b>What you copy:</b> our relay only passes along end-to-end encrypted content. It stores nothing and can’t decrypt it.</li>
-            <li><b>Email and Google sign-in token:</b> used only to check which account you are; never stored.</li>
-            <li><b>Google Drive backup:</b> kept in your own Google Drive and deleted automatically by CopyC after 90 days, or right away with step 1.</li>
+            <li><b>What you copy and send:</b> our relay only passes along end-to-end encrypted content; it doesn’t store it and can’t decrypt it.</li>
+            <li><b>CopyC account data:</b> account ID, linked sign-ins and email, each device’s sign-in token (stored only as a hash) and your encryption key fingerprint; kept until you delete your account. Sign-in tokens of devices that haven’t been used for a long time expire and are deleted automatically.</li>
+            <li><b>Purchase records:</b> store, order ID, item, amount, time and whether it was refunded, used to calculate your membership level; kept until you delete your account. Payment details are handled by the store and we never receive them.</li>
+            <li><b>Google Drive backup:</b> stored in your own Google Drive and deleted by CopyC after 90 days, or right away with step 2.</li>
           </ul>
-          <p>See the <a href="/en/privacy/">Privacy Policy</a> for details. Need help? Leave a note on <a href="https://github.com/Axiang1211/CopyC/issues" rel="noopener">GitHub Issues</a>.</p>
+          <p>See the <a href="/en/privacy/">Privacy Policy</a> for details. If you need help, email <a href="mailto:axianggaming1211@gmail.com">axianggaming1211@gmail.com</a> or leave a message on <a href="https://github.com/Axiang1211/CopyC/issues" rel="noopener">GitHub Issues</a>.</p>
         </section>
       </article>
     </main>

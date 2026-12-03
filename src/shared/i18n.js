@@ -960,7 +960,7 @@ const en = {
   'member.soon': 'Purchases are coming soon.',
   'member.storeOnly': 'This version can’t make purchases. Please use the Microsoft Store or Mac App Store version.',
   'member.thanks': 'Thank you for your support! Your membership has been updated.',
-  'member.verifying': 'Payment received — waiting for Microsoft to confirm. It will be added the next time you open the Member Center; no need to buy again.',
+  'member.verifying': 'Payment received — waiting for Microsoft to confirm. It will be added the next time you open Membership; no need to buy again.',
   'member.failed': 'The purchase didn’t go through. Please try again later.',
   'member.otherAccount': 'Purchases on this Microsoft account belong to another CopyC account.',
   'member.storeUnavailable': 'Can’t reach the Microsoft Store right now. Make sure you’re signed in to the Microsoft Store and try again later.',
