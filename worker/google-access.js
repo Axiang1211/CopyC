@@ -20,7 +20,12 @@ export const isJwt = (token) => /^eyJ[\w-]*\.[\w-]+\.[\w-]+$/.test(token);
  * @param {string} token
  * @param {{ audience: string | string[], fetchImpl?: typeof fetch }} opts
  */
-export async function verifyAccessToken(token, { audience, fetchImpl = fetch }) {
+export async function verifyAccessToken(token, opts) {
+  return (await accessTokenInfo(token, opts))?.sub ?? null;
+}
+
+/** 同 verifyAccessToken，但同時回傳 email（只用來在 App 顯示登入的帳號）。成功回傳 { sub, email }。 */
+export async function accessTokenInfo(token, { audience, fetchImpl = fetch }) {
   const audiences = clientIds(audience);
   if (!token || !audiences.length || token.length > 4096) return null;
   const res = await fetchImpl(`${TOKENINFO}?access_token=${encodeURIComponent(token)}`);
@@ -29,5 +34,6 @@ export async function verifyAccessToken(token, { audience, fetchImpl = fetch }) 
   const info = await res.json();
   if (!audiences.includes(info.aud) && !audiences.includes(info.azp)) return null;
   if (!(Number(info.expires_in) > 0)) return null;
-  return typeof info.sub === 'string' && info.sub ? info.sub : null;
+  if (typeof info.sub !== 'string' || !info.sub) return null;
+  return { sub: info.sub, email: typeof info.email === 'string' ? info.email : '' };
 }

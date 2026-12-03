@@ -37,7 +37,12 @@ export function resetKeyCache() {
  * @param {string} token
  * @param {{ audience: string | string[], keys: object[], now?: number }} opts 可以有多個用戶端（電腦版、Android 版）
  */
-export async function verifyIdToken(token, { audience, keys, now = Date.now() }) {
+export async function verifyIdToken(token, opts) {
+  return (await idTokenInfo(token, opts))?.sub ?? null;
+}
+
+/** 同 verifyIdToken，但同時回傳 email。成功回傳 { sub, email }。 */
+export async function idTokenInfo(token, { audience, keys, now = Date.now() }) {
   const parts = typeof token === 'string' ? token.split('.') : [];
   const audiences = (Array.isArray(audience) ? audience : [audience]).filter(Boolean);
   if (parts.length !== 3 || !audiences.length) return null;
@@ -74,5 +79,6 @@ export async function verifyIdToken(token, { audience, keys, now = Date.now() })
   if (!ISSUERS.has(claims.iss) || !aud.some((a) => audiences.includes(a))) return null;
   if (typeof claims.exp !== 'number' || claims.exp + SKEW_S < t) return null;
   if (typeof claims.iat === 'number' && claims.iat - SKEW_S > t) return null;
-  return typeof claims.sub === 'string' && claims.sub ? claims.sub : null;
+  if (typeof claims.sub !== 'string' || !claims.sub) return null;
+  return { sub: claims.sub, email: typeof claims.email === 'string' ? claims.email : '' };
 }

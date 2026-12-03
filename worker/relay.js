@@ -1,10 +1,10 @@
-// 即時同步的中繼：每個 Google 帳號一個 Durable Object（房間），同一帳號的裝置連進同一間。
+// 即時同步的中繼：每個帳號一個 Durable Object（房間），同一帳號的裝置連進同一間。
 // 收到的訊息原封不動轉給房間裡的其他裝置；內容在裝置上就加密了，這裡解不開，也不保存任何東西。
 // 訊息的 skip 欄位列出已經在區域網路直接收到的裝置，這些連線不再轉送。
 // 使用 WebSocket Hibernation：沒有訊息時物件會休眠，"ping" 由執行環境自動回 "pong"，不會喚醒它。
 
 import { DurableObject } from 'cloudflare:workers';
-import { deviceParam, skipSet } from './relay-route.js';
+import { deviceParam, skipSet, versionParam } from './relay-route.js';
 
 // 一個帳號最多同時連線的裝置數；超過時踢掉最早的連線
 const MAX_SOCKETS = 10;
@@ -27,9 +27,28 @@ export class Relay extends DurableObject {
     }
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1]);
-    // 記下這條連線是哪台裝置（休眠後仍保留），舊版 App 沒有帶就是 null
-    pair[1].serializeAttachment({ d: deviceParam(request.url) });
+    // 記下這條連線是哪台裝置與協定版本（休眠後仍保留），舊版 App 沒有帶就是 null／0
+    pair[1].serializeAttachment({ d: deviceParam(request.url), v: versionParam(request.url) });
     return new Response(null, { status: 101, webSocket: pair[0] });
+  }
+
+  /** 伺服器自己的通知（例如有新裝置請求金鑰），只送給看得懂的新版 App。 */
+  notify(message) {
+    for (const ws of this.ctx.getWebSockets()) {
+      if ((ws.deserializeAttachment()?.v ?? 0) < 2) continue;
+      try {
+        ws.send(message);
+      } catch {}
+    }
+  }
+
+  /** 帳號刪除了：關掉所有連線。 */
+  closeAll() {
+    for (const ws of this.ctx.getWebSockets()) {
+      try {
+        ws.close(4001, 'account deleted');
+      } catch {}
+    }
   }
 
   webSocketMessage(ws, message) {

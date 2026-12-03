@@ -4,42 +4,68 @@
 // - /sync/ws：App 的即時同步中繼（見 relay.js）。
 // - /api/report、/api/issues：錯誤回報與官網的問題列表（見 reports.js）。
 // - /admin/：錯誤回報後台，只有通過 Cloudflare Access 才看得到（見 access.js）。
+// - /api/auth/*、/api/account*、/auth/apple/*：CopyC 帳號（Google／Apple 登入，見 auth.js）。
 
 import { googleKeys, verifyIdToken } from './google-jwt.js';
 import { isJwt, verifyAccessToken } from './google-access.js';
-import { deviceParam } from './relay-route.js';
+import { deviceParam, versionParam } from './relay-route.js';
+import { isCopyCToken, verifyToken } from './account-core.js';
+import { accountApi, appleWeb } from './auth.js';
 import { LIMITS, parseReport } from './reports-core.js';
 import { accessConfig, accessKeys, verifyAccess } from './access.js';
 import { ADMIN_CSS, ADMIN_HTML, ADMIN_JS } from './admin-page.js';
 
 export { Relay } from './relay.js';
 export { Reports } from './reports.js';
+export { Accounts } from './accounts.js';
 
 const RANGE = /^bytes=(\d*)-(\d*)$/;
 
-/** 驗證 Google 登入後，把 WebSocket 交給這個帳號的房間。 */
+/**
+ * 驗證登入後，把 WebSocket 交給這個帳號的房間。
+ * - 新版 App 送 CopyC 的存取 token（房間寫在 token 裡）。
+ * - 舊版 App 送 Google 的 token：查這個 Google 帳號現在屬於哪個 CopyC 帳號，進同一個房間。
+ */
 async function sync(request, env) {
   if (new URL(request.url).pathname !== '/sync/ws') return new Response('Not found', { status: 404 });
   if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected WebSocket', { status: 426 });
-  // GOOGLE_CLIENT_ID 在 Cloudflare 主控台設定；還沒設定時回 503，App 會很久之後再試
-  if (!env.GOOGLE_CLIENT_ID || !env.RELAY) return new Response('Sync is not configured', { status: 503 });
+  if (!env.RELAY) return new Response('Sync is not configured', { status: 503 });
   const auth = request.headers.get('Authorization') ?? '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
-  let sub;
-  try {
-    // 電腦版送 id_token（用戶端 GOOGLE_CLIENT_ID）；Android 版送 access token（用戶端 GOOGLE_CLIENT_ID_ANDROID）
-    sub = isJwt(token)
-      ? await verifyIdToken(token, { audience: env.GOOGLE_CLIENT_ID, keys: await googleKeys() })
-      : await verifyAccessToken(token, { audience: env.GOOGLE_CLIENT_ID_ANDROID });
-  } catch {
-    return new Response('Upstream error', { status: 502 });
+  let room;
+  if (isCopyCToken(token)) {
+    room = (await verifyToken(env.SESSION_SECRET, token, 'acc'))?.r ?? null;
+  } else {
+    // GOOGLE_CLIENT_ID 在 Cloudflare 主控台設定；還沒設定時回 503，App 會很久之後再試
+    if (!env.GOOGLE_CLIENT_ID) return new Response('Sync is not configured', { status: 503 });
+    let sub;
+    try {
+      // 電腦版送 id_token（用戶端 GOOGLE_CLIENT_ID）；Android 版送 access token（用戶端 GOOGLE_CLIENT_ID_ANDROID）
+      sub = isJwt(token)
+        ? await verifyIdToken(token, { audience: env.GOOGLE_CLIENT_ID, keys: await googleKeys() })
+        : await verifyAccessToken(token, { audience: env.GOOGLE_CLIENT_ID_ANDROID });
+    } catch {
+      return new Response('Upstream error', { status: 502 });
+    }
+    if (sub) {
+      room = sub;
+      if (env.ACCOUNTS) {
+        try {
+          room = await env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global')).roomForGoogle(sub);
+        } catch {}
+      }
+    }
   }
-  if (!sub) return new Response('Unauthorized', { status: 401 });
-  const room = env.RELAY.get(env.RELAY.idFromName(sub));
-  // 只轉交升級請求與裝置 ID，token 不會傳進房間
+  if (!room) return new Response('Unauthorized', { status: 401 });
+  const target = env.RELAY.get(env.RELAY.idFromName(room));
+  // 只轉交升級請求、裝置 ID 與協定版本，token 不會傳進房間
+  const params = new URLSearchParams();
   const device = deviceParam(request.url);
-  const inner = `https://relay.internal/ws${device ? `?d=${device}` : ''}`;
-  return room.fetch(new Request(inner, { headers: { Upgrade: 'websocket' } }));
+  if (device) params.set('d', device);
+  const version = versionParam(request.url);
+  if (version) params.set('v', String(version));
+  const inner = `https://relay.internal/ws${params.size ? `?${params}` : ''}`;
+  return target.fetch(new Request(inner, { headers: { Upgrade: 'websocket' } }));
 }
 
 /* ---------------- 錯誤回報 ---------------- */
@@ -60,6 +86,7 @@ async function hashIp(ip) {
 
 async function api(request, env) {
   const path = new URL(request.url).pathname;
+  if (path.startsWith('/api/auth/') || path === '/api/account' || path.startsWith('/api/account/')) return accountApi(request, env, path);
   if (!env.REPORTS) return json({ error: 'not_configured' }, 503);
   if (path === '/api/report') {
     if (request.method !== 'POST') return json({ error: 'method' }, 405);
@@ -155,6 +182,7 @@ export default {
     const path = new URL(request.url).pathname;
     if (path.startsWith('/sync/')) return sync(request, env);
     if (path.startsWith('/api/')) return api(request, env);
+    if (path.startsWith('/auth/apple/')) return appleWeb(request, env, path);
     if (path === '/admin' || path.startsWith('/admin/')) return admin(request, env);
     const res = await env.ASSETS.fetch(request);
     const range = request.headers.get('Range');

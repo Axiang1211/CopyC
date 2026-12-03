@@ -11,6 +11,15 @@ export function deviceParam(url) {
 }
 
 /**
+ * App 的即時同步協定版本（?v=）：2 以上的 App 看得懂伺服器送的通知（例如 {"t":"keyreq"}），
+ * 舊版 App 會把任何訊息當成加密內容，所以不送給它們。
+ */
+export function versionParam(url) {
+  const v = Number(new URL(url).searchParams.get('v') ?? '');
+  return Number.isInteger(v) && v > 0 && v < 100 ? v : 0;
+}
+
+/**
  * 訊息裡「已經在區域網路收到、不用再轉」的裝置 ID。
  * 只讀這個欄位；密文本身解不開，也不需要解。舊版 App 的訊息沒有這個欄位。
  */
