@@ -26,9 +26,7 @@
     <section class="card" id="signed-out" hidden>
       <h2 data-i18n="out.title"></h2>
       <p data-i18n="out.body"></p>
-      <button class="press btn primary" id="sign-in" type="button"><span class="spinner" id="sign-in-spin" aria-hidden="true" hidden></span><span id="sign-in-text"></span></button>
-      <button class="press btn apple" id="sign-in-apple" type="button"><svg class="apple-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M16.4 12.6c0-2.4 2-3.6 2.1-3.7a4.6 4.6 0 0 0-3.6-1.9c-1.5-.2-3 .9-3.8.9-.8 0-2-.9-3.3-.9a4.9 4.9 0 0 0-4.1 2.5c-1.8 3.1-.5 7.6 1.3 10.1.8 1.2 1.8 2.6 3.1 2.5 1.3 0 1.7-.8 3.3-.8 1.5 0 1.9.8 3.3.8 1.3 0 2.2-1.2 3-2.4a10 10 0 0 0 1.4-2.8 4.3 4.3 0 0 1-2.7-4.3zM14 5.5a4.4 4.4 0 0 0 1-3.2 4.5 4.5 0 0 0-2.9 1.5 4.2 4.2 0 0 0-1.1 3.1 3.7 3.7 0 0 0 3-1.4z"/></svg><span data-i18n="out.apple"></span></button>
-      <p class="hint" data-i18n="out.privacy"></p>
+      <button class="press btn primary" id="sign-in-open" type="button" data-i18n="out.account"></button>
     </section>
 
     <!-- 已登入 -->
@@ -175,6 +173,18 @@
       <div class="grab"></div>
       <h3 id="lang-title" data-i18n="set.lang"></h3>
       <div role="listbox" id="lang-options" aria-labelledby="lang-title"></div>
+    </div>
+  </div>
+
+  <!-- 登入帳號：選擇用 Google 或 Apple 登入 -->
+  <div id="signin-sheet" hidden>
+    <div class="sheet-scrim" id="signin-scrim"></div>
+    <div class="sheet signin" role="dialog" aria-modal="true" aria-labelledby="signin-title">
+      <div class="grab"></div>
+      <h3 id="signin-title" data-i18n="out.choose"></h3>
+      <button class="press btn primary" id="sign-in" type="button"><span class="spinner" id="sign-in-spin" aria-hidden="true" hidden></span><span id="sign-in-text"></span></button>
+      <button class="press btn apple" id="sign-in-apple" type="button"><svg class="apple-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M16.4 12.6c0-2.4 2-3.6 2.1-3.7a4.6 4.6 0 0 0-3.6-1.9c-1.5-.2-3 .9-3.8.9-.8 0-2-.9-3.3-.9a4.9 4.9 0 0 0-4.1 2.5c-1.8 3.1-.5 7.6 1.3 10.1.8 1.2 1.8 2.6 3.1 2.5 1.3 0 1.7-.8 3.3-.8 1.5 0 1.9.8 3.3.8 1.3 0 2.2-1.2 3-2.4a10 10 0 0 0 1.4-2.8 4.3 4.3 0 0 1-2.7-4.3zM14 5.5a4.4 4.4 0 0 0 1-3.2 4.5 4.5 0 0 0-2.9 1.5 4.2 4.2 0 0 0-1.1 3.1 3.7 3.7 0 0 0 3-1.4z"/></svg><span data-i18n="out.apple"></span></button>
+      <p class="hint" data-i18n="out.privacy"></p>
     </div>
   </div>
 

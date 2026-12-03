@@ -134,6 +134,11 @@ pub(crate) struct Account {
     /// 伺服器上帳號金鑰的指紋（最後一次看到的）
     #[serde(default)]
     pub(crate) key_id: Option<String>,
+    /// 會員等級（free、plus、pro、max）與累計支持金額（美分），伺服器計算
+    #[serde(default = "free_tier")]
+    pub(crate) tier: String,
+    #[serde(default)]
+    pub(crate) spent_cents: u64,
     /// 這支手機有登入 Google（可以用 Google Drive：歷史紀錄、跨網路傳檔、金鑰）
     #[serde(default = "yes")]
     pub(crate) google: bool,
@@ -141,6 +146,10 @@ pub(crate) struct Account {
 
 fn yes() -> bool {
     true
+}
+
+fn free_tier() -> String {
+    "free".into()
 }
 
 struct Session {
@@ -197,6 +206,9 @@ pub struct Status {
     account: bool,
     key: crate::member::KeyView,
     approvals: Vec<crate::member::Approval>,
+    /// 會員等級與累計支持金額（美分）
+    tier: String,
+    spent_cents: u64,
 }
 
 /// 收到或送出的一則內容（給畫面顯示）。
@@ -342,6 +354,8 @@ impl Cloud {
             account: account.as_ref().is_some_and(|a| a.id.is_some()),
             key: self.member.view(),
             approvals: self.member.approvals(),
+            tier: account.as_ref().map(|a| a.tier.clone()).unwrap_or_else(|| "free".into()),
+            spent_cents: account.as_ref().map_or(0, |a| a.spent_cents),
             email: account.map(|a| a.email).filter(|e| !e.is_empty()),
             device_name: self.name(),
             custom_name: self.custom_name.lock().clone(),
@@ -523,6 +537,8 @@ impl Cloud {
             id: None,
             identities: vec![account::Identity { provider: "google".into(), email: Some(info.email) }],
             key_id: None,
+            tier: "free".into(),
+            spent_cents: 0,
             google: true,
         };
         *self.account.lock() = Some(account);

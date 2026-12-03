@@ -96,6 +96,11 @@ struct Account {
     /// 伺服器上帳號金鑰的指紋（最後一次看到的）
     #[serde(default)]
     key_id: Option<String>,
+    /// 會員等級（free、plus、pro、max）與累計支持金額（美分），伺服器計算
+    #[serde(default = "free_tier")]
+    tier: String,
+    #[serde(default)]
+    spent_cents: u64,
     /// 這台裝置有登入 Google（可以用 Google Drive：歷史備份、跨網路傳檔、金鑰）
     #[serde(default = "yes")]
     google: bool,
@@ -108,6 +113,10 @@ struct Account {
 
 fn yes() -> bool {
     true
+}
+
+fn free_tier() -> String {
+    "free".into()
 }
 
 struct Session {
@@ -178,6 +187,9 @@ pub struct Status {
     key: member::KeyView,
     /// 其他裝置請求加密金鑰，等這台核准
     approvals: Vec<member::Approval>,
+    /// 會員等級與累計支持金額（美分）
+    tier: String,
+    spent_cents: u64,
     device_name: String,
     last_sync: Option<u64>,
     busy: bool,
@@ -304,6 +316,8 @@ impl Cloud {
             account: account.as_ref().is_some_and(|a| a.id.is_some()),
             key: self.member.view(),
             approvals: self.member.approvals(),
+            tier: account.as_ref().map(|a| a.tier.clone()).unwrap_or_else(|| "free".into()),
+            spent_cents: account.as_ref().map_or(0, |a| a.spent_cents),
             device_name: self.name(),
             last_sync: account.and_then(|a| a.last_sync),
             busy: rt.busy,
@@ -335,6 +349,11 @@ impl Cloud {
     /// 登入同步的 Google 帳號 email（沒登入是 None）。
     pub fn account_email(&self) -> Option<String> {
         self.account.lock().as_ref().map(|a| a.email.clone())
+    }
+
+    /// 會員等級（free、plus、pro、max）；沒登入是 free。
+    pub fn tier(&self) -> String {
+        self.account.lock().as_ref().map_or_else(|| "free".into(), |a| a.tier.clone())
     }
 
     /// 這台電腦在其他裝置上顯示的名稱。
@@ -474,6 +493,8 @@ impl Cloud {
             id: None,
             identities: vec![account::Identity { provider: "google".into(), email: Some(claims.email) }],
             key_id: None,
+            tier: "free".into(),
+            spent_cents: 0,
             google: true,
             last_pull: String::new(),
             last_sync: None,

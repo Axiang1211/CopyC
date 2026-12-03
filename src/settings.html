@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>CopyC 偏好設定</title>
+    <title>CopyC 設定</title>
     <link rel="stylesheet" href="hud.css" />
     <link rel="stylesheet" href="settings.css" />
     <script type="module" src="settings.js"></script>
@@ -11,7 +11,7 @@
   <body>
     <div class="app">
       <!-- 懸浮島式側邊欄：離邊 12px、18px 圓角、柔和多層陰影 -->
-      <aside class="island" aria-label="偏好設定分類" data-i18n-aria="nav.aria">
+      <aside class="island" aria-label="設定分類" data-i18n-aria="nav.aria">
         <div class="island-drag" data-tauri-drag-region></div>
         <div class="brand">
           <span class="brand-mark" aria-hidden="true">
@@ -83,7 +83,7 @@
           <!-- 頂欄本身高度固定（不影響下面的版面）；收縮只改這層背景與內容的位置，捲動時不會來回跳動 -->
           <div class="topbar-bg" data-tauri-drag-region aria-hidden="true"></div>
           <div class="topbar-title" data-tauri-drag-region>
-            <p class="eyebrow" data-tauri-drag-region data-i18n="top.eyebrow">偏好設定</p>
+            <p class="eyebrow" data-tauri-drag-region data-i18n="top.eyebrow">設定</p>
             <h1 id="page-title" data-tauri-drag-region data-i18n="nav.overview">總覽</h1>
           </div>
           <!-- Split Button：主區直接預覽，右側箭頭才展開其他類型 -->
@@ -110,7 +110,7 @@
           </div>
         </header>
 
-        <!-- 新版本提示：啟動時發現新版就會打開偏好設定並顯示這張卡 -->
+        <!-- 新版本提示：啟動時發現新版就會打開設定並顯示這張卡 -->
         <!-- 遠端資料的公告（例如服務異常、重要提醒），由 settings.js 產生 -->
         <div id="notices"></div>
 
@@ -571,7 +571,7 @@
             <div class="row">
               <div class="row-text">
                 <h3 data-i18n="general.language">語言 Language</h3>
-                <p data-i18n="general.languageDesc">偏好設定、系統匣選單與通知框使用的語言</p>
+                <p data-i18n="general.languageDesc">設定、系統匣選單與通知框使用的語言</p>
               </div>
               <div class="select" data-setting="language" data-options='[["auto","opt.langAuto"],["zh-hant","繁體中文（台灣）"],["zh-hk","繁體中文（香港）"],["zh-hans","简体中文"],["en","English"],["ja","日本語"],["ko","한국어"],["fr","Français"],["ms","Bahasa Melayu"]]'></div>
             </div>

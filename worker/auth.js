@@ -88,7 +88,7 @@ async function issue(env, db, accountId, device) {
   if (!view) return json({ error: 'no_account' }, 401);
   const refresh = await db.newSession(accountId, device);
   const access = await signToken(env.SESSION_SECRET, { k: 'acc', a: accountId, r: view.acc.room, d: device }, ACCESS_TTL_S);
-  return json({ access, refresh, expiresIn: ACCESS_TTL_S, account: accountView(view.acc, view.identities) });
+  return json({ access, refresh, expiresIn: ACCESS_TTL_S, account: accountView(view.acc, view.identities, view.spent) });
 }
 
 /** 存取 token（Authorization: Bearer）→ { a: 帳號, r: 房間, d: 裝置 }。 */
@@ -117,7 +117,7 @@ export async function accountApi(request, env, path) {
       if (!s) return json({ error: 'signed_out' }, 401);
       const view = await db.view(s.account);
       const access = await signToken(env.SESSION_SECRET, { k: 'acc', a: s.account, r: s.room, d: s.device }, ACCESS_TTL_S);
-      return json({ access, expiresIn: ACCESS_TTL_S, account: accountView(view.acc, view.identities) });
+      return json({ access, expiresIn: ACCESS_TTL_S, account: accountView(view.acc, view.identities, view.spent) });
     }
     if (action === 'signout') {
       await db.dropSession(body.refresh);
@@ -172,7 +172,7 @@ export async function accountApi(request, env, path) {
   if (!view) return json({ error: 'no_account' }, 401);
   const action = path.slice('/api/account'.length);
 
-  if (action === '' && request.method === 'GET') return json({ account: accountView(view.acc, view.identities) });
+  if (action === '' && request.method === 'GET') return json({ account: accountView(view.acc, view.identities, view.spent) });
   if (action === '' && request.method === 'DELETE') {
     const gone = await db.deleteAccount(me.a);
     const cfg = appleConfig(env);
@@ -208,7 +208,7 @@ export async function accountApi(request, env, path) {
     const result = await db.link(me.a, 'google', who.sub, cleanEmail(who.email));
     if (result !== 'ok' && result !== 'already') return json({ error: result }, 409);
     const next = await db.view(me.a);
-    return json({ account: accountView(next.acc, next.identities) });
+    return json({ account: accountView(next.acc, next.identities, next.spent) });
   }
   if (action === '/link-ticket') {
     return json({ ticket: await signToken(env.SESSION_SECRET, { k: 'lk', a: me.a }, TICKET_TTL_S) });
@@ -219,7 +219,7 @@ export async function accountApi(request, env, path) {
     const result = await db.unlink(me.a, provider);
     if (result !== 'ok') return json({ error: result }, 409);
     const next = await db.view(me.a);
-    return json({ account: accountView(next.acc, next.identities) });
+    return json({ account: accountView(next.acc, next.identities, next.spent) });
   }
   if (action === '/key') {
     const keyId = String(body.keyId ?? '');

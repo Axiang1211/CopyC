@@ -1286,3 +1286,14 @@ body.signed .toast {
 .key-card .btn.small {
   margin: 4px 0 0;
 }
+
+/* 登入帳號：底部滑出的選擇（Google／Apple） */
+.sheet.signin {
+  padding-bottom: calc(22px + env(safe-area-inset-bottom));
+}
+.sheet.signin .btn {
+  margin-top: 10px;
+}
+.sheet.signin .hint {
+  margin: 14px 4px 0 !important;
+}

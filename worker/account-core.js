@@ -142,11 +142,40 @@ export const cleanEmail = (v) => {
   return s.length <= 254 && /^[^\s@]+@[^\s@]+$/.test(s) ? s : '';
 };
 
+/* ---------------- 會員等級 ---------------- */
+
+/**
+ * 可以購買的項目（Apple、Google Play、Microsoft Store 用同一組商品代碼），值是美元標價（美分）。
+ * 一次性贊助是消耗型商品；月付是自動續訂，每次續訂都算一筆。
+ */
+export const PRODUCTS = {
+  'top.dreamsworld.copyc.tip.1': 99,
+  'top.dreamsworld.copyc.tip.2': 199,
+  'top.dreamsworld.copyc.tip.3': 299,
+  'top.dreamsworld.copyc.tip.4': 499,
+  'top.dreamsworld.copyc.monthly.1': 99,
+  'top.dreamsworld.copyc.monthly.2': 199,
+  'top.dreamsworld.copyc.monthly.3': 299,
+};
+
+/** 會員等級依「累計」消費（美元標價）：超過 2 美元 Plus、超過 10 美元 Pro、超過 50 美元 Max。 */
+export const TIERS = [
+  ['max', 5000],
+  ['pro', 1000],
+  ['plus', 200],
+];
+
+export function tierOf(spentCents) {
+  return TIERS.find(([, min]) => spentCents > min)?.[0] ?? 'free';
+}
+
 /** 給 App 的帳號資料：不含任何 token 或第三方帳號的內部 ID。 */
-export function accountView(acc, identities) {
+export function accountView(acc, identities, spentCents = 0) {
   return {
     id: acc.id,
     keyId: acc.key_id || null,
     identities: identities.map((i) => ({ provider: i.provider, email: i.email || null })),
+    tier: tierOf(spentCents),
+    spentCents,
   };
 }

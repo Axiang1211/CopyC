@@ -70,6 +70,12 @@ export class Accounts extends DurableObject {
   answerKeyRequest(account, id, grant) {
     return this.svc.answerKeyRequest(account, id, grant);
   }
+  recordPurchase(account, purchase) {
+    return this.svc.recordPurchase(account, purchase);
+  }
+  refundPurchase(store, tx) {
+    return this.svc.refundPurchase(store, tx);
+  }
   limited(key, limit, windowMs) {
     return this.svc.limited(key, limit, windowMs);
   }

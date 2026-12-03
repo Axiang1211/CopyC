@@ -36,6 +36,16 @@ pub struct AccountInfo {
     pub key_id: Option<String>,
     #[serde(default)]
     pub identities: Vec<Identity>,
+    /// 會員等級：free、plus、pro、max（依累計支持金額，伺服器計算）
+    #[serde(default = "free")]
+    pub tier: String,
+    /// 累計支持金額（美元標價，美分）
+    #[serde(default)]
+    pub spent_cents: u64,
+}
+
+fn free() -> String {
+    "free".into()
 }
 
 impl AccountInfo {

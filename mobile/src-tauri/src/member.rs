@@ -134,6 +134,8 @@ impl Cloud {
             }
             a.identities = info.identities;
             a.key_id = info.key_id;
+            a.tier = info.tier;
+            a.spent_cents = info.spent_cents;
         }
         self.save_account();
         if key_changed && !self.drive() && self.local_key().is_none() {
@@ -202,6 +204,8 @@ impl Cloud {
                 id: Some(s.account.id.clone()),
                 identities: Vec::new(),
                 key_id: None,
+                tier: "free".into(),
+                spent_cents: 0,
                 google: false,
             });
         }

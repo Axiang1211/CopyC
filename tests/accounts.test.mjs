@@ -7,6 +7,7 @@ import {
   parseGrant,
   parseKeyRequest,
   signToken,
+  tierOf,
   validReturn,
   verificationCode,
   verifyToken,
@@ -157,6 +158,41 @@ test('store: deleting an account removes everything and returns Apple tokens to 
   assert.equal(s.signIn('google', 'gx', '').created, true, 'the Google account can start over');
 });
 
+test('tiers follow cumulative spending: over $2 Plus, over $10 Pro, over $50 Max', () => {
+  assert.equal(tierOf(0), 'free');
+  assert.equal(tierOf(200), 'free');
+  assert.equal(tierOf(201), 'plus');
+  assert.equal(tierOf(1000), 'plus');
+  assert.equal(tierOf(1001), 'pro');
+  assert.equal(tierOf(5000), 'pro');
+  assert.equal(tierOf(5001), 'max');
+});
+
+test('store: purchases count once, refunds are excluded, tiers grow with spending', () => {
+  const s = new AccountStore(memorySql());
+  const svc = new AccountService(s);
+  const id = s.signIn('apple', 'a', '').account.id;
+  const other = s.signIn('google', 'g', '').account.id;
+  const buy = (tx, product, account = id) => s.recordPurchase(account, { store: 'apple', tx, product, at: 1 });
+  assert.equal(buy('t1', 'top.dreamsworld.copyc.tip.2'), 'ok');
+  assert.equal(buy('t1', 'top.dreamsworld.copyc.tip.2'), 'duplicate');
+  assert.equal(buy('t1', 'top.dreamsworld.copyc.tip.2', other), 'other_account');
+  assert.equal(buy('t2', 'top.dreamsworld.copyc.unknown'), 'unknown_product');
+  assert.equal(s.spent(id), 199);
+  assert.equal(svc.view(id).spent, 199);
+  buy('t3', 'top.dreamsworld.copyc.monthly.1');
+  assert.equal(s.spent(id), 298);
+  // 每次續訂都是一筆
+  for (let i = 0; i < 4; i++) buy(`r${i}`, 'top.dreamsworld.copyc.monthly.3');
+  assert.equal(s.spent(id), 298 + 4 * 299);
+  assert.equal(tierOf(s.spent(id)), 'pro');
+  s.refundPurchase('apple', 'r0');
+  assert.equal(s.spent(id), 298 + 3 * 299);
+  assert.equal(s.spent(other), 0);
+  s.deleteAccount(id);
+  assert.equal(s.spent(id), 0);
+});
+
 test('rate limit counts per window', () => {
   const s = new AccountStore(memorySql());
   assert.equal(s.limited('k', 2, 1000, 0), false);
@@ -244,6 +280,8 @@ test('api: sign in with a one-time code, approve a new device, delete the accoun
   const first = await call(env, 'POST', '/api/auth/exchange', { body: { code, device: DEV_A } });
   assert.equal(first.status, 200);
   assert.deepEqual(first.data.account.identities, [{ provider: 'apple', email: 'me@icloud.com' }]);
+  assert.equal(first.data.account.tier, 'free');
+  assert.equal(first.data.account.spentCents, 0);
   const tokenA = first.data.access;
   assert.equal((await call(env, 'POST', '/api/auth/exchange', { body: { code, device: DEV_A } })).status, 401, 'code used');
 

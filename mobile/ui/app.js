@@ -463,6 +463,12 @@ async function run(cmd, args) {
 
 function renderAccount() {
   const signed = Boolean(status?.signedIn);
+  // 登入完成（例如從 Apple 的網頁跳回來）：收起登入方式的選單
+  const sheet = $('#signin-sheet');
+  if (signed && !sheet.hidden) {
+    document.body.classList.remove('sheet-open');
+    setTimeout(() => (sheet.hidden = true), 380);
+  }
   const card = $('#account-card');
   card.hidden = !signed || !status.account;
   if (!card.hidden) {
@@ -569,7 +575,24 @@ async function signInGoogle() {
   refresh();
 }
 
-$('#sign-in-apple').addEventListener('click', signInApple);
+$('#sign-in-apple').addEventListener('click', () => {
+  closeSignIn();
+  signInApple();
+});
+
+/* 主頁只有「登入帳號」；按了從下方滑出 Google／Apple 兩種登入方式 */
+const signInSheet = $('#signin-sheet');
+function openSignIn() {
+  signInSheet.hidden = false;
+  requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('sheet-open')));
+}
+function closeSignIn() {
+  if (signInSheet.hidden) return;
+  document.body.classList.remove('sheet-open');
+  setTimeout(() => (signInSheet.hidden = true), 380);
+}
+$('#sign-in-open').addEventListener('click', openSignIn);
+$('#signin-scrim').addEventListener('click', closeSignIn);
 $('#use-google').addEventListener('click', signInGoogle);
 confirmTap($('#delete-account'), T['acct.delete'], T['acct.confirm'], async () => {
   await run('delete_account');
@@ -591,7 +614,8 @@ $('#sign-in').addEventListener('click', async () => {
   } catch (e) {
     if (e !== 'cancelled') toast(errText(e));
   }
-  refresh();
+  await refresh();
+  if (status?.signedIn) closeSignIn();
 });
 
 let signOutArmed = 0;

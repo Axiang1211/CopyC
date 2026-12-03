@@ -8,9 +8,10 @@
 // - sessions：每台裝置的長效 token（只存雜湊）。
 // - codes：Apple 網頁登入完成後換 token 的一次性代碼（只存雜湊，5 分鐘）。
 // - key_requests：新裝置請求加密金鑰，等已登入的裝置核准。
+// - purchases：購買紀錄（商店、交易編號、商品、美元標價、是否退款），用來算累計消費與會員等級。
 // - kv：頻率限制。
 
-import { CODE_TTL_MS, KEY_REQUESTS_MAX, KEY_REQUEST_TTL_MS, newAccountId, randomToken, sha256hex } from './account-core.js';
+import { CODE_TTL_MS, KEY_REQUESTS_MAX, KEY_REQUEST_TTL_MS, PRODUCTS, newAccountId, randomToken, sha256hex } from './account-core.js';
 
 const DAY = 86_400_000;
 /** 長效 token 多久沒用就失效 */
@@ -42,6 +43,12 @@ export class AccountStore {
         grant_pub TEXT NOT NULL DEFAULT '', sealed TEXT NOT NULL DEFAULT '', by TEXT NOT NULL DEFAULT ''
       );
       CREATE INDEX IF NOT EXISTS key_requests_account ON key_requests (account, created);
+      CREATE TABLE IF NOT EXISTS purchases (
+        store TEXT NOT NULL, tx TEXT NOT NULL, account TEXT NOT NULL, product TEXT NOT NULL,
+        cents INTEGER NOT NULL, at INTEGER NOT NULL, refunded INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (store, tx)
+      );
+      CREATE INDEX IF NOT EXISTS purchases_account ON purchases (account);
       CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL);
     `);
   }
@@ -129,7 +136,7 @@ export class AccountStore {
     const apple = this.rows("SELECT apple_refresh FROM identities WHERE account = ? AND provider = 'apple' AND apple_refresh != ''", account).map(
       (r) => r.apple_refresh,
     );
-    for (const table of ['identities', 'sessions', 'codes', 'key_requests']) this.run(`DELETE FROM ${table} WHERE account = ?`, account);
+    for (const table of ['identities', 'sessions', 'codes', 'key_requests', 'purchases']) this.run(`DELETE FROM ${table} WHERE account = ?`, account);
     this.run('DELETE FROM accounts WHERE id = ?', account);
     return { room: acc.room, apple };
   }
@@ -253,6 +260,31 @@ export class AccountStore {
     return true;
   }
 
+  /* ---------------- 購買與會員等級 ---------------- */
+
+  /**
+   * 記一筆已經向商店確認過的購買。同一筆交易只算一次（重送、還原購買都不會重複）。
+   * 回傳 'ok'、'duplicate'、'other_account'（這筆交易已經記在別的帳號）或 'unknown_product'。
+   */
+  recordPurchase(account, { store, tx, product, at }) {
+    const cents = PRODUCTS[product];
+    if (!cents) return 'unknown_product';
+    const existing = this.row('SELECT account FROM purchases WHERE store = ? AND tx = ?', store, tx);
+    if (existing) return existing.account === account ? 'duplicate' : 'other_account';
+    this.run('INSERT INTO purchases (store, tx, account, product, cents, at) VALUES (?, ?, ?, ?, ?, ?)', store, tx, account, product, cents, at);
+    return 'ok';
+  }
+
+  /** 商店通知退款：這筆不再計入。 */
+  refundPurchase(store, tx) {
+    this.run('UPDATE purchases SET refunded = 1 WHERE store = ? AND tx = ?', store, tx);
+  }
+
+  /** 累計消費（美分，扣掉退款）。 */
+  spent(account) {
+    return this.row('SELECT COALESCE(SUM(cents), 0) AS c FROM purchases WHERE account = ? AND refunded = 0', account).c;
+  }
+
   /* ---------------- 頻率限制 ---------------- */
 
   /** 在 window 內超過 limit 次就回傳 true（同時記一次）。 */
@@ -286,7 +318,15 @@ export class AccountService {
 
   view(id) {
     const acc = this.store.account(id);
-    return acc ? { acc, identities: this.store.identities(id) } : null;
+    return acc ? { acc, identities: this.store.identities(id), spent: this.store.spent(id) } : null;
+  }
+
+  recordPurchase(account, purchase) {
+    return this.store.recordPurchase(account, purchase);
+  }
+
+  refundPurchase(store, tx) {
+    this.store.refundPurchase(store, tx);
   }
 
   signIn(provider, sub, email) {
