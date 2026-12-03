@@ -81,10 +81,10 @@ pub struct RequestState {
     pub sealed: Option<String>,
 }
 
+/// 伺服器也會回傳驗證碼，但 App 一律用自己的公鑰在本機計算（見 handover::verification_code）。
 #[derive(Debug, Clone, Deserialize)]
 pub struct NewRequest {
     pub id: String,
-    pub code: String,
 }
 
 #[derive(Deserialize)]

@@ -101,7 +101,8 @@ export async function accountApi(request, env, path) {
   if (!env.ACCOUNTS || !env.SESSION_SECRET) return json({ error: 'not_configured' }, 503);
   const db = accounts(env);
   const ip = await ipKey(request);
-  if (ip && (await db.limited(ip, 120, HOUR))) return json({ error: 'rate' }, 429);
+  // 同一個 IP（例如公司或學校）可能有很多台裝置；等待核准時每台每幾秒查一次
+  if (ip && (await db.limited(ip, 600, HOUR))) return json({ error: 'rate' }, 429);
 
   /* ---------- 登入 ---------- */
   // 伺服器開放了哪些登入方式（App 決定要不要打開 Apple 登入的網頁）

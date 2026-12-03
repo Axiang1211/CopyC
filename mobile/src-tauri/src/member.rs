@@ -18,7 +18,7 @@ use std::{
 };
 use tauri::{AppHandle, Manager};
 
-const POLL: Duration = Duration::from_secs(3);
+const POLL: Duration = Duration::from_secs(4);
 const EVERY: Duration = Duration::from_secs(5 * 60);
 const REQUEST_LIFETIME: Duration = Duration::from_secs(14 * 60);
 const UPGRADE_RETRY: Duration = Duration::from_secs(6 * 60 * 60);
@@ -78,6 +78,10 @@ impl State {
         self.approvals.lock().clear();
         *self.upgrade_tried.lock() = None;
     }
+}
+
+fn cloud_drive(cloud: &Cloud) -> bool {
+    cloud.drive()
 }
 
 fn random_state() -> String {
@@ -373,6 +377,14 @@ pub async fn run(app: AppHandle) {
 
 async fn tick(app: &AppHandle, cloud: &Cloud) -> Result<(), CloudError> {
     let access = cloud.copyc_access().await?;
+    // 等待核准中：只查請求的狀態（每幾秒一次），其他的等拿到金鑰再說
+    let waiting = cloud.member.pending.lock().is_some();
+    if waiting && !cloud_drive(cloud) {
+        let server_key = cloud.account.lock().as_ref().and_then(|a| a.key_id.clone());
+        request_key(cloud, &access, server_key.as_deref()).await?;
+        cloud.changed();
+        return Ok(());
+    }
     let info = account::account(&cloud.http, &access).await?;
     let server_key = info.key_id.clone();
     cloud.apply_account(info);
@@ -451,7 +463,8 @@ async fn request_key(cloud: &Cloud, access: &str, server_key: Option<&str>) -> R
         }
         let req = handover::Request::new();
         let out = account::request_key(&cloud.http, access, &cloud.device_id, &cloud.name(), "android", &req.public).await?;
-        *cloud.member.key.lock() = KeyView::Waiting { code: out.code };
+        // 驗證碼用這台自己的公鑰算，不用伺服器回傳的：伺服器若換掉公鑰，兩邊的數字就對不起來
+        *cloud.member.key.lock() = KeyView::Waiting { code: handover::verification_code(&req.public) };
         *cloud.member.pending.lock() = Some(Pending { req, id: out.id, since: Instant::now() });
         return Ok(());
     };
