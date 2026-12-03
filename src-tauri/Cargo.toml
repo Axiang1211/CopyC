@@ -1,6 +1,6 @@
 [package]
 name = "copyc"
-version = "2.0.1"
+version = "2.1.0"
 description = "CopyC — 桌面複製即時回饋工具"
 authors = ["CopyC"]
 edition = "2021"
