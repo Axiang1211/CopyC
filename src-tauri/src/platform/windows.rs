@@ -289,6 +289,63 @@ pub fn store_install(owner: isize) -> windows::core::Result<bool> {
     Ok(result.OverallState()? == StorePackageUpdateState::Completed)
 }
 
+/// Microsoft Store 上 CopyC 的附加元件（會員支持）。
+pub struct StoreAddon {
+    /// Partner Center 設定的產品 ID（例如 top.dreamsworld.copyc.tip.1）
+    pub id: String,
+    /// 商店的 ID（9 開頭），購買時用
+    pub store_id: String,
+    /// 當地價格（例如 RM4.49）
+    pub price: String,
+    pub subscription: bool,
+}
+
+/// 附加元件與當地價格。WinRT 的 .join() 會阻塞，只能在背景執行緒呼叫。
+pub fn store_addons() -> windows::core::Result<Vec<StoreAddon>> {
+    use windows::Services::Store::StoreContext;
+    let ctx = StoreContext::GetDefault()?;
+    let kinds = windows_collections::IIterable::<HSTRING>::from(vec![
+        HSTRING::from("Durable"),
+        HSTRING::from("Consumable"),
+        HSTRING::from("UnmanagedConsumable"),
+    ]);
+    let result = ctx.GetAssociatedStoreProductsAsync(&kinds)?.join()?;
+    let mut out = Vec::new();
+    for pair in result.Products()? {
+        let p = pair.Value()?;
+        let skus = p.Skus()?;
+        let subscription = skus.Size()? > 0 && skus.GetAt(0)?.IsSubscription()?;
+        out.push(StoreAddon {
+            id: p.InAppOfferToken()?.to_string(),
+            store_id: p.StoreId()?.to_string(),
+            price: p.Price()?.FormattedPrice()?.to_string(),
+            subscription,
+        });
+    }
+    Ok(out)
+}
+
+/// 購買結果：0 成功、1 已擁有、2 使用者取消（或沒有購買）、3 網路錯誤、4 商店錯誤。
+pub fn store_purchase(owner: isize, store_id: &str) -> windows::core::Result<i32> {
+    use windows::{core::Interface, Services::Store::StoreContext, Win32::UI::Shell::IInitializeWithWindow};
+    let ctx = StoreContext::GetDefault()?;
+    if owner != 0 {
+        unsafe { ctx.cast::<IInitializeWithWindow>()?.Initialize(HWND(owner as *mut c_void))? };
+    }
+    let result = ctx.RequestPurchaseAsync(&HSTRING::from(store_id))?.join()?;
+    Ok(result.Status()?.0)
+}
+
+/// 用伺服器給的票換這個 Microsoft 帳號的 Store ID 金鑰（收藏用、購買用），金鑰裡記著 CopyC 帳號 ID。
+pub fn store_keys(collections_ticket: &str, purchase_ticket: &str, user: &str) -> windows::core::Result<(String, String)> {
+    use windows::Services::Store::StoreContext;
+    let ctx = StoreContext::GetDefault()?;
+    let user = HSTRING::from(user);
+    let collections = ctx.GetCustomerCollectionsIdAsync(&HSTRING::from(collections_ticket), &user)?.join()?.to_string();
+    let purchase = ctx.GetCustomerPurchaseIdAsync(&HSTRING::from(purchase_ticket), &user)?.join()?.to_string();
+    Ok((collections, purchase))
+}
+
 /// 商店（或 Windows）為了更新而關閉 CopyC 後，自動重新開啟；當機、無回應、重新開機時不重開（開機由 StartupTask 負責）。
 pub fn restart_after_update() {
     use windows::Win32::System::Recovery::{RegisterApplicationRestart, RESTART_NO_CRASH, RESTART_NO_HANG, RESTART_NO_REBOOT};

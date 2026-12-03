@@ -25,6 +25,7 @@ mod lan_proto;
 mod member;
 mod relay;
 mod remote_xfer;
+pub mod store;
 pub use remote_xfer::LIMITS_MB as REMOTE_LIMITS_MB;
 mod sync;
 #[cfg_attr(not(test), allow(dead_code))]

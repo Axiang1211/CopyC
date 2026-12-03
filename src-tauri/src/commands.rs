@@ -205,6 +205,40 @@ pub async fn cloud_delete_account(app: AppHandle) -> Result<(), CloudError> {
     app.state::<Cloud>().delete_account().await
 }
 
+/// 會員中心：管理訂閱的頁面（Microsoft 帳戶的「服務與訂閱」），用來取消每月支持。
+#[tauri::command]
+pub fn open_subscriptions() {
+    platform::open_url("https://account.microsoft.com/services");
+}
+
+/// 會員中心（Microsoft Store 版）：附加元件與當地價格。
+#[tauri::command]
+pub async fn store_products(app: AppHandle) -> Result<Vec<crate::cloud::store::Product>, crate::cloud::store::StoreError> {
+    app.state::<Cloud>().store_products().await
+}
+
+/// 購買（一次性或每月支持）：Microsoft Store 的付款畫面掛在設定視窗上，付款後更新會員等級。
+#[tauri::command]
+pub async fn store_buy(
+    app: AppHandle,
+    product: String,
+) -> Result<Option<crate::cloud::account::StoreSubscription>, crate::cloud::store::StoreError> {
+    #[cfg(windows)]
+    let owner = app
+        .get_webview_window(crate::settings_window::LABEL)
+        .and_then(|w| w.hwnd().ok())
+        .map_or(0, |h| h.0 as isize);
+    #[cfg(not(windows))]
+    let owner = 0;
+    app.state::<Cloud>().store_buy(owner, &product).await
+}
+
+/// 向伺服器對帳一次（補記沒記上的購買），回傳目前的每月支持。
+#[tauri::command]
+pub async fn store_sync(app: AppHandle) -> Result<Option<crate::cloud::account::StoreSubscription>, crate::cloud::store::StoreError> {
+    app.state::<Cloud>().store_sync().await
+}
+
 /// 核准或拒絕另一台裝置的加密金鑰請求。
 #[tauri::command]
 pub async fn cloud_key_answer(app: AppHandle, id: String, allow: bool) -> Result<(), CloudError> {

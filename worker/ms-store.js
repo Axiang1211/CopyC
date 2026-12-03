@@ -10,6 +10,7 @@
 
 const TOKEN_URL = (tenant) => `https://login.microsoftonline.com/${encodeURIComponent(tenant)}/oauth2/token`;
 const COLLECTIONS = 'https://collections.mp.microsoft.com/v8.0/collections';
+const RECURRENCES = 'https://purchase.mp.microsoft.com/v8.0/b2b/recurrences/query';
 export const AUD_SERVICE = 'https://onestore.microsoft.com';
 export const AUD_COLLECTIONS = 'https://onestore.microsoft.com/b2b/keys/create/collections';
 export const AUD_PURCHASE = 'https://onestore.microsoft.com/b2b/keys/create/purchase';
@@ -134,14 +135,30 @@ export function purchasesFrom(items, products, now = Date.now()) {
   return out;
 }
 
-/** 目前有效的訂閱（給 App 顯示「你已選擇」）：未過期、未撤銷。 */
-export function activeSubscription(items, now = Date.now()) {
+/** 這個人的訂閱狀態（有沒有取消自動續訂）。用購買用的 Store ID 金鑰查；查不到回傳 []。 */
+export async function queryRecurrences(token, purchaseKey, fetchImpl = fetch) {
+  const res = await fetchImpl(RECURRENCES, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ b2bKey: purchaseKey }),
+  });
+  if (!res.ok) return [];
+  const data = await res.json();
+  return data.items ?? [];
+}
+
+/**
+ * 目前有效的訂閱（給 App 顯示「你已選擇」）：未過期、未撤銷。
+ * recurrences 有資料時一併回傳 autoRenew（false＝已取消，這一期結束後停止）。
+ */
+export function activeSubscription(items, now = Date.now(), recurrences = []) {
   for (const it of items) {
     const product = String(it.inAppOfferToken ?? '');
     if (!product.includes('.monthly.')) continue;
     const end = Date.parse(it.endDate ?? '');
     if (String(it.status ?? '').toLowerCase() === 'revoked' || !end || end <= now) continue;
-    return { productId: product, endsAt: end };
+    const rec = recurrences.find((r) => r.productId === it.productId && String(r.recurrenceState ?? '').toLowerCase() !== 'none');
+    return { productId: product, endsAt: end, autoRenew: rec ? rec.autoRenew !== false : true };
   }
   return null;
 }

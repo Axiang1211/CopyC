@@ -692,8 +692,14 @@
           <div class="buy-grid" id="buy-once"></div>
           <h2 class="section-title" data-i18n="member.monthly">每月支持</h2>
           <p class="section-desc" data-i18n="member.monthlyDesc">每月自動續訂，隨時可以在商店取消；每次扣款都會累計。</p>
+          <div class="panel sub-current" id="sub-current" hidden>
+            <h3 id="sub-current-text"></h3>
+            <p id="sub-current-state" hidden data-i18n="member.cancelled">已取消，這一期結束後不再扣款。</p>
+            <button class="sub-cancel" id="sub-cancel" type="button" data-i18n="member.cancel">取消連續支持</button>
+          </div>
           <div class="buy-grid" id="buy-monthly"></div>
           <p class="sync-fine" id="member-buy-note"></p>
+          <p class="sync-note" id="member-buy-msg" hidden></p>
         </section>
       </main>
     </div>

@@ -266,6 +266,60 @@ pub async fn purchase(http: &reqwest::Client, access: &str, store: &str, product
     read::<AccountOut>(resp).await.map(|a| a.account)
 }
 
+/// Windows 商店版：換 Store ID 金鑰用的票（伺服器向 Microsoft 要的 Azure AD token）。
+#[derive(Debug, Clone, Deserialize)]
+#[allow(dead_code)]
+pub struct StoreTickets {
+    pub collections: String,
+    pub purchase: String,
+    /// 換金鑰時要填的使用者 ID（就是 CopyC 帳號 ID）
+    pub user: String,
+}
+
+#[allow(dead_code)] // 只有 Windows 商店版用
+pub async fn ms_tickets(http: &reqwest::Client, access: &str) -> Result<StoreTickets, ApiError> {
+    send(post(http, "/api/account/store/microsoft/tickets", Some(access), json!({}))).await
+}
+
+/// 目前的每月支持（Microsoft Store）。`auto_renew` 為 false：已取消，這一期結束後停止。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StoreSubscription {
+    pub product_id: String,
+    #[serde(default)]
+    pub ends_at: u64,
+    #[serde(default = "yes")]
+    pub auto_renew: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+/// Windows 商店版：交出 Store ID 金鑰，伺服器向 Microsoft 對帳（記錄、消耗），回傳帳號與目前的訂閱。
+#[allow(dead_code)]
+pub async fn ms_sync(
+    http: &reqwest::Client,
+    access: &str,
+    key: &str,
+    purchase_key: &str,
+) -> Result<(AccountInfo, Option<StoreSubscription>), ApiError> {
+    #[derive(Deserialize)]
+    struct Out {
+        account: AccountInfo,
+        #[serde(default)]
+        subscription: Option<StoreSubscription>,
+    }
+    let resp = post(http, "/api/account/purchase", Some(access), json!({ "store": "microsoft", "key": key, "purchaseKey": purchase_key }))
+        .send()
+        .await
+        .map_err(|_| ApiError::Network)?;
+    if resp.status().as_u16() == 502 {
+        return Err(ApiError::Conflict("upstream".into()));
+    }
+    read::<Out>(resp).await.map(|o| (o.account, o.subscription))
+}
+
 /// 用 Apple 登入（或綁定 Apple）的網頁。`ret` 是登入完成後跳回來的地方（本機回呼或 copyc://auth）。
 pub fn apple_start_url(ret: &str, state: &str, ticket: Option<&str>) -> String {
     let mut url = reqwest::Url::parse(&format!("{API}/auth/apple/start")).expect("valid URL");

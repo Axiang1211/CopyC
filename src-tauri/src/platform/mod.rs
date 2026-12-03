@@ -52,6 +52,27 @@ pub fn store_install(_owner: isize) -> Result<bool, String> {
 #[cfg(not(windows))]
 pub fn restart_after_update() {}
 
+/// Microsoft Store 的附加元件只有 Windows 封裝版有。
+#[cfg(not(windows))]
+pub struct StoreAddon {
+    pub id: String,
+    pub store_id: String,
+    pub price: String,
+    pub subscription: bool,
+}
+#[cfg(not(windows))]
+pub fn store_addons() -> Result<Vec<StoreAddon>, String> {
+    Err("not supported".into())
+}
+#[cfg(not(windows))]
+pub fn store_purchase(_owner: isize, _store_id: &str) -> Result<i32, String> {
+    Err("not supported".into())
+}
+#[cfg(not(windows))]
+pub fn store_keys(_collections: &str, _purchase: &str, _user: &str) -> Result<(String, String), String> {
+    Err("not supported".into())
+}
+
 /// 把通知框擺到 (x, y)、大小 w×h（實體像素）。Windows 另有實作，見 windows.rs。
 #[cfg(not(windows))]
 pub fn place_hud(window: &tauri::WebviewWindow, x: i32, y: i32, w: u32, h: u32) {

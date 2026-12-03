@@ -3097,6 +3097,40 @@ body.is-subpage .topbar {
   min-height: 52px;
   font-weight: 700;
 }
+/* 目前的每月支持：「你已選擇：…／月」與紅色小字「取消連續支持」 */
+.sub-current {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin-bottom: 10px;
+  padding: 18px 22px;
+}
+.sub-current[hidden],
+.buy-grid[hidden],
+.sub-current [hidden] {
+  display: none;
+}
+.sub-current h3 {
+  margin: 0;
+}
+.sub-current p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.sub-cancel {
+  margin-top: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--coral);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
 
 /* ---------- 通知框配色 ---------- */
 

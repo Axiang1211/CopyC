@@ -46,7 +46,7 @@ import { AUTHORIZE_URL, appleConfig, appleKeys, exchangeCode, revoke, verifyAppl
 import { googleKeys, idTokenInfo } from './google-jwt.js';
 import { acknowledgeSubscription, accessToken as playToken, consume, parseNotification, probe, serviceAccount, verifyProduct, verifySubscription } from './google-play.js';
 import { accessTokenInfo, isJwt } from './google-access.js';
-import { AUD_COLLECTIONS, AUD_PURCHASE, AUD_SERVICE, activeSubscription, consumeItem, keyUserId, msConfig, msToken, purchasesFrom, queryCollections } from './ms-store.js';
+import { AUD_COLLECTIONS, AUD_PURCHASE, AUD_SERVICE, activeSubscription, consumeItem, keyUserId, msConfig, msToken, purchasesFrom, queryCollections, queryRecurrences } from './ms-store.js';
 
 const HOUR = 3_600_000;
 
@@ -477,7 +477,10 @@ async function syncMicrosoft(env, db, account, body) {
       if (r === 'other_account') continue;
       if (p.consume) await consumeItem(token, key, account, p.item);
     }
-    return { ok: true, subscription: activeSubscription(q.items) };
+    // 購買用的金鑰（選填）：查訂閱有沒有取消自動續訂
+    const purchaseKey = String(body.purchaseKey ?? '');
+    const recurrences = purchaseKey && purchaseKey.length <= 8192 && keyUserId(purchaseKey) === account ? await queryRecurrences(token, purchaseKey) : [];
+    return { ok: true, subscription: activeSubscription(q.items, Date.now(), recurrences) };
   } catch {
     return { ok: false, error: 'upstream', status: 502 };
   }

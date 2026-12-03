@@ -31,7 +31,8 @@ test('one-time add-ons are recorded once and consumed; subscriptions per paid mo
     ['s:i2:2', 'top.dreamsworld.copyc.monthly.1', false],
     ['s:i2:3', 'top.dreamsworld.copyc.monthly.1', false],
   ]);
-  assert.deepEqual(activeSubscription(items, now), { productId: 'top.dreamsworld.copyc.monthly.1', endsAt: Date.parse('2027-04-01T00:00:00Z') });
+  assert.deepEqual(activeSubscription(items, now), { productId: 'top.dreamsworld.copyc.monthly.1', endsAt: Date.parse('2027-04-01T00:00:00Z'), autoRenew: true });
+  assert.equal(activeSubscription(items, now, [{ productId: '9Y', autoRenew: false, recurrenceState: 'Active' }]).autoRenew, false);
   assert.equal(activeSubscription(items, Date.parse('2027-04-02T00:00:00Z')), null);
 });
 

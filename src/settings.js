@@ -2059,24 +2059,112 @@ function renderMember() {
     }),
   );
 
-  // 購買：商店版接上 App 內購前先停用
-  const buy = (cents, monthly) => {
+  renderBuy();
+}
+
+/* 會員支持的商品：一次性 US$0.99～4.99、每月 US$0.99～2.99（Microsoft Store 版顯示當地價格） */
+const ONCE_IDS = ['top.dreamsworld.copyc.tip.1', 'top.dreamsworld.copyc.tip.2', 'top.dreamsworld.copyc.tip.3', 'top.dreamsworld.copyc.tip.4'];
+const MONTHLY_IDS = ['top.dreamsworld.copyc.monthly.1', 'top.dreamsworld.copyc.monthly.2', 'top.dreamsworld.copyc.monthly.3'];
+/** null：還在查；[]：無法使用 Microsoft Store */
+let storeProducts = null;
+/** 目前的每月支持（伺服器對帳後回傳） */
+let storeSub = null;
+let buying = false;
+const canBuy = () => overview?.channel === 'msstore' && Boolean(cloud?.signedIn) && Boolean(cloud?.account);
+
+function renderBuy() {
+  const prices = new Map((storeProducts ?? []).map((p) => [p.id, p.price]));
+  const priceOf = (cents, id) => prices.get(id) || usd(cents);
+  const buy = (cents, id, monthly) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'btn';
-    b.textContent = monthly ? t('member.perMonth', usd(cents)) : usd(cents);
-    b.disabled = true;
+    b.textContent = monthly ? t('member.perMonth', priceOf(cents, id)) : priceOf(cents, id);
+    b.disabled = !canBuy() || buying || !prices.has(id);
+    b.addEventListener('click', () => buyProduct(id));
     return b;
   };
-  $('#buy-once').replaceChildren(...ONCE.map((c) => buy(c, false)));
-  $('#buy-monthly').replaceChildren(...MONTHLY.map((c) => buy(c, true)));
-  $('#member-buy-note').textContent = t(overview?.channel === 'website' ? 'member.storeOnly' : 'member.soon');
+  $('#buy-once').replaceChildren(...ONCE.map((c, i) => buy(c, ONCE_IDS[i], false)));
+
+  // 每月支持：訂閱中只顯示目前的檔位與「取消連續支持」，其他檔位要等取消後才能選
+  const i = storeSub ? MONTHLY_IDS.indexOf(storeSub.productId) : -1;
+  $('#sub-current').hidden = i < 0;
+  if (i >= 0) {
+    $('#sub-current-text').textContent = t('member.current', t('member.perMonth', priceOf(MONTHLY[i], MONTHLY_IDS[i])));
+    $('#sub-current-state').hidden = storeSub.autoRenew !== false;
+    $('#sub-cancel').hidden = storeSub.autoRenew === false;
+  }
+  const active = i >= 0 && storeSub.autoRenew !== false;
+  $('#buy-monthly').hidden = active;
+  $('#buy-monthly').replaceChildren(
+    ...MONTHLY.map((c, k) => {
+      const b = buy(c, MONTHLY_IDS[k], true);
+      // 已取消、這一期還沒結束的同一個檔位：到 Microsoft 帳戶恢復
+      if (k === i) b.disabled = true;
+      return b;
+    }),
+  );
+  const ch = overview?.channel;
+  $('#member-buy-note').textContent =
+    ch === 'msstore' ? t(storeProducts && storeProducts.length === 0 ? 'member.storeUnavailable' : 'member.storeNote') : t(ch === 'website' ? 'member.storeOnly' : 'member.soon');
 }
+
+const STORE_MSG = {
+  verifying: 'member.verifying',
+  failed: 'member.failed',
+  otherAccount: 'member.otherAccount',
+  storeUnavailable: 'member.storeUnavailable',
+};
+
+function showBuyMessage(key) {
+  const el = $('#member-buy-msg');
+  el.textContent = key ? t(key) : '';
+  el.hidden = !key;
+  clearTimeout(showBuyMessage.timer);
+  if (key) showBuyMessage.timer = setTimeout(() => (el.hidden = true), 8000);
+}
+
+async function loadStore() {
+  if (overview?.channel !== 'msstore') return;
+  if (storeProducts === null || storeProducts.length === 0) {
+    storeProducts = await invoke('store_products').catch(() => []);
+  }
+  if (cloud?.signedIn && cloud?.account) {
+    // 對帳：補記沒記上的購買、拿目前的每月支持
+    try {
+      storeSub = await invoke('store_sync');
+    } catch {
+      // 下次打開會員中心再試
+    }
+    await refreshCloud();
+  }
+  if (!$('#member-page').hidden) renderMember();
+}
+
+async function buyProduct(id) {
+  if (buying) return;
+  buying = true;
+  showBuyMessage(null);
+  renderBuy();
+  try {
+    storeSub = await invoke('store_buy', { product: id });
+    showBuyMessage('member.thanks');
+  } catch (e) {
+    if (e !== 'cancelled') showBuyMessage(STORE_MSG[e] ?? 'member.failed');
+  } finally {
+    buying = false;
+    await refreshCloud();
+    renderMember();
+  }
+}
+
+$('#sub-cancel').addEventListener('click', () => invoke('open_subscriptions').catch(() => {}));
 
 let memberReturn = 0;
 function openMember() {
   memberReturn = $('#content-scroll').scrollTop;
   renderMember();
+  loadStore();
   document.body.classList.add('is-subpage');
   $('#member-page').hidden = false;
   $('#content-scroll').scrollTo({ top: 0 });
