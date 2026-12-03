@@ -15,7 +15,9 @@
 //   POST /api/account/key          記錄金鑰指紋
 //   GET/POST /api/account/key-requests[/<id>]  新裝置請求金鑰、已登入的裝置核准
 //   POST /api/account/purchase     App 買完後送來購買憑證：向商店確認後記錄，回傳新的會員等級
+//   POST /api/account/store/microsoft/tickets  Windows 版：拿換 Store ID 金鑰用的票（Azure AD token）
 //   POST /api/store/google         Google Play 的即時通知（續訂、退款），由 Google Pub/Sub 推送
+//   GET  /api/store/{google,microsoft}/status  設定檢查（不含祕密）
 //   DELETE /api/account            刪除帳號
 //
 // 需要的設定（Cloudflare 主控台）：SESSION_SECRET（祕密，隨機長字串）；Apple 登入另外要
@@ -44,6 +46,7 @@ import { AUTHORIZE_URL, appleConfig, appleKeys, exchangeCode, revoke, verifyAppl
 import { googleKeys, idTokenInfo } from './google-jwt.js';
 import { acknowledgeSubscription, accessToken as playToken, consume, parseNotification, probe, serviceAccount, verifyProduct, verifySubscription } from './google-play.js';
 import { accessTokenInfo, isJwt } from './google-access.js';
+import { AUD_COLLECTIONS, AUD_PURCHASE, AUD_SERVICE, activeSubscription, consumeItem, keyUserId, msConfig, msToken, purchasesFrom, queryCollections } from './ms-store.js';
 
 const HOUR = 3_600_000;
 
@@ -216,10 +219,21 @@ export async function accountApi(request, env, path) {
   }
   if (action === '/purchase') {
     if (await db.limited(`rl:buy:${me.a}`, 60, HOUR)) return json({ error: 'rate' }, 429);
-    const result = await recordStorePurchase(env, db, me.a, body);
+    const result = body.store === 'microsoft' ? await syncMicrosoft(env, db, me.a, body) : await recordStorePurchase(env, db, me.a, body);
     if (!result.ok) return json({ error: result.error }, result.status ?? 409);
     const next = await db.view(me.a);
-    return json({ account: accountView(next.acc, next.identities, next.spent) });
+    return json({ account: accountView(next.acc, next.identities, next.spent), ...(result.subscription !== undefined ? { subscription: result.subscription } : {}) });
+  }
+  if (action === '/store/microsoft/tickets') {
+    const cfg = msConfig(env);
+    if (!cfg) return json({ error: 'not_configured' }, 503);
+    if (await db.limited(`rl:msticket:${me.a}`, 60, HOUR)) return json({ error: 'rate' }, 429);
+    try {
+      const [collections, purchase] = await Promise.all([msToken(cfg, AUD_COLLECTIONS), msToken(cfg, AUD_PURCHASE)]);
+      return json({ collections, purchase, user: me.a });
+    } catch {
+      return json({ error: 'upstream' }, 502);
+    }
   }
   if (action === '/link-ticket') {
     return json({ ticket: await signToken(env.SESSION_SECRET, { k: 'lk', a: me.a }, TICKET_TTL_S) });
@@ -434,7 +448,62 @@ export async function playStatus(request, env) {
   }
 }
 
-/** Google Play 的即時通知：續訂記一筆新的、退款扣掉。回 2xx 就不會重送；暫時失敗回 500 讓 Google 稍後重送。 */
+/**
+ * Windows 版：用 App 交來的 Store ID 金鑰查這個人在 Microsoft Store 買過的附加元件，全部對帳一次
+ * （新的一次性購買記錄並消耗、訂閱依已付款期數記錄、撤銷的扣掉）。回傳 { ok, subscription }。
+ */
+async function syncMicrosoft(env, db, account, body) {
+  const cfg = msConfig(env);
+  if (!cfg) return { ok: false, error: 'not_configured', status: 503 };
+  const key = String(body.key ?? '');
+  if (!key || key.length > 8192) return { ok: false, error: 'bad_purchase', status: 400 };
+  // 金鑰是用 CopyC 帳號 ID 換的：不一樣就是別的帳號的金鑰
+  if (keyUserId(key) !== account) return { ok: false, error: 'other_account' };
+  let token;
+  try {
+    token = await msToken(cfg, AUD_SERVICE);
+  } catch {
+    return { ok: false, error: 'upstream', status: 502 };
+  }
+  try {
+    const q = await queryCollections(token, key, account);
+    if (!q.ok) return { ok: false, error: 'bad_key', status: 400 };
+    for (const p of purchasesFrom(q.items, PRODUCTS)) {
+      if (p.revoked) {
+        await db.refundPurchase('microsoft', p.tx);
+        continue;
+      }
+      const r = await db.recordPurchase(account, { store: 'microsoft', tx: p.tx, product: p.product, at: p.at });
+      if (r === 'other_account') continue;
+      if (p.consume) await consumeItem(token, key, account, p.item);
+    }
+    return { ok: true, subscription: activeSubscription(q.items) };
+  } catch {
+    return { ok: false, error: 'upstream', status: 502 };
+  }
+}
+
+/** Microsoft Store 的設定檢查（不含祕密）：三種 token 換不換得到。GET /api/store/microsoft/status */
+export async function msStatus(request, env) {
+  if (!env.ACCOUNTS) return json({ error: 'not_configured' }, 503);
+  const ip = request.headers.get('CF-Connecting-IP') ?? '';
+  if (await accounts(env).limited(`rl:msstatus:${ip}`, 30, HOUR)) return json({ error: 'rate' }, 429);
+  const cfg = msConfig(env);
+  if (!cfg) return json({ configured: false });
+  const out = { configured: true };
+  for (const [name, aud] of [['service', AUD_SERVICE], ['collections', AUD_COLLECTIONS], ['purchase', AUD_PURCHASE]]) {
+    try {
+      await msToken(cfg, aud);
+      out[name] = true;
+    } catch (e) {
+      out[name] = false;
+      out[`${name}Error`] = String(e?.message ?? '');
+    }
+  }
+  return json(out);
+}
+
+/** Google Play 的即時通知：/** Google Play 的即時通知：續訂記一筆新的、退款扣掉。回 2xx 就不會重送；暫時失敗回 500 讓 Google 稍後重送。 */
 export async function playNotification(request, env) {
   if (request.method !== 'POST') return json({ error: 'method' }, 405);
   if (!env.ACCOUNTS) return json({ error: 'not_configured' }, 503);
