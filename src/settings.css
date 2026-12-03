@@ -2011,6 +2011,147 @@ body[data-platform="macos"] .spot-br {
   opacity: 0.5;
   pointer-events: none;
 }
+.sync-signins {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+}
+/* Apple 的按鈕規範：黑底白字（深色模式白底黑字）、Apple 標誌在文字前 */
+.btn-apple {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #000;
+  border-color: #000;
+  color: #fff;
+  font-weight: 600;
+}
+.btn-apple:hover {
+  background: #1c1c1e;
+}
+.btn-apple svg {
+  width: 17px;
+  height: 17px;
+  margin-top: -2px;
+}
+@media (prefers-color-scheme: dark) {
+  .btn-apple {
+    background: #fff;
+    border-color: #fff;
+    color: #000;
+  }
+  .btn-apple:hover {
+    background: #e8e8ed;
+  }
+}
+.sync-account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin: 0 22px 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.sync-account[hidden],
+.sync-callout[hidden] {
+  display: none;
+}
+.sync-account .row-text {
+  flex: 1 1 240px;
+}
+.sync-ids {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sync-id {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 320px;
+  padding: 6px 8px 6px 12px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--text);
+  font-size: 12.5px;
+}
+.sync-id b {
+  font-weight: 700;
+}
+.sync-id span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-2);
+}
+.sync-id .btn {
+  padding: 3px 10px;
+  font-size: 12px;
+}
+.sync-callout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin: 0 22px 16px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--brand-soft);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.sync-callout p {
+  flex: 1 1 260px;
+  margin: 0;
+}
+.sync-callout.is-key:not([hidden]) {
+  display: block;
+}
+.sync-callout.is-key h3 {
+  margin: 0 0 4px;
+  font-size: 13.5px;
+}
+.sync-callout.is-key .btn {
+  margin-top: 8px;
+}
+.sync-code {
+  margin-top: 8px !important;
+}
+.sync-code b {
+  margin-left: 6px;
+  font-size: 22px;
+  letter-spacing: 0.18em;
+  color: var(--brand-strong);
+}
+.sync-approval {
+  margin: 0 22px 16px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1.5px solid var(--brand);
+  background: var(--surface);
+}
+.sync-approval h3 {
+  margin: 0 0 4px;
+  font-size: 13.5px;
+}
+.sync-approval p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-2);
+}
+.sync-approval .sync-code b {
+  font-size: 20px;
+}
+.sync-approval-btns {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
 .sync-state-dot {
   display: inline-block;
   width: 7px;

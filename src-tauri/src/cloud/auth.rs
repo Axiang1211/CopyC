@@ -106,10 +106,29 @@ pub async fn sign_in(http: &reqwest::Client, page: &str) -> Result<Tokens, Cloud
     token_request(http, &form).await
 }
 
+/// 用 Apple 登入（或綁定 Apple，帶 `ticket`）：開瀏覽器到 CopyC 伺服器的 Apple 登入頁，
+/// 完成後瀏覽器跳回本機，回傳一次性代碼（再用 [`super::account::exchange`] 換 token）。
+/// 失敗時回傳伺服器的錯誤代碼，例如 cancelled、linked_elsewhere。
+pub async fn apple_code(ticket: Option<&str>, page: &str) -> Result<String, String> {
+    let listener = TcpListener::bind("127.0.0.1:0").await.map_err(|_| "network".to_string())?;
+    let port = listener.local_addr().map_err(|_| "network".to_string())?.port();
+    let ret = format!("http://127.0.0.1:{port}/apple");
+    let state = random_b64(16);
+    crate::platform::open_url(&super::account::apple_start_url(&ret, &state, ticket));
+    tokio::time::timeout(SIGN_IN_TIMEOUT, wait_for_redirect(&listener, &state, page))
+        .await
+        .map_err(|_| "cancelled".to_string())?
+}
+
 /// 等瀏覽器帶著授權碼回到本機。其他請求（例如 favicon）回 404 繼續等。
 async fn wait_for_code(listener: &TcpListener, state: &str, page: &str) -> Result<String, CloudError> {
+    wait_for_redirect(listener, state, page).await.map_err(|_| CloudError::Cancelled)
+}
+
+/// 等瀏覽器跳回本機：成功回傳 code，失敗回傳 error 參數（沒有就是 cancelled）。
+async fn wait_for_redirect(listener: &TcpListener, state: &str, page: &str) -> Result<String, String> {
     loop {
-        let (mut sock, _) = listener.accept().await.map_err(|_| CloudError::Network)?;
+        let (mut sock, _) = listener.accept().await.map_err(|_| "network".to_string())?;
         let mut buf = vec![0u8; 8192];
         let n = sock.read(&mut buf).await.unwrap_or(0);
         let head = String::from_utf8_lossy(&buf[..n]);
@@ -135,7 +154,8 @@ async fn wait_for_code(listener: &TcpListener, state: &str, page: &str) -> Resul
         let _ = sock.shutdown().await;
         return match (param("code"), param("error")) {
             (Some(code), _) => Ok(code),
-            _ => Err(CloudError::Cancelled),
+            (None, Some(error)) if error.len() <= 40 => Err(error),
+            _ => Err("cancelled".to_string()),
         };
     }
 }
@@ -174,59 +194,84 @@ pub async fn revoke(http: &reqwest::Client, token: &str) {
     let _ = http.post(REVOKE_URL).form(&[("token", token)]).send().await;
 }
 
-/// refresh token 的保存位置：Windows 存在「認證管理員」；其他平台存在只有本人可讀的設定檔
+/// 登入資料的保存位置：Windows 存在「認證管理員」；其他平台存在只有本人可讀的設定檔
 /// （macOS 的鑰匙圈會綁定程式簽章，未付費簽章的版本每次更新都會跳出授權詢問）。
+///
+/// 三個位置：Google 的 refresh token（[`save`]／[`load`]／[`delete`]）、CopyC 帳號的長效 token
+/// （[`SESSION`]），以及沒有 Google Drive 的帳號在這台裝置上保存的加密金鑰（[`KEY`]）。
 pub mod store {
     use std::path::Path;
 
-    #[cfg(windows)]
-    fn entry() -> Option<keyring::Entry> {
-        keyring::Entry::new("CopyC", "google-refresh-token").ok()
+    /// 一個保存位置：Windows 認證管理員裡的名稱、其他平台的檔名。
+    #[derive(Clone, Copy)]
+    pub struct Slot {
+        #[cfg_attr(not(windows), allow(dead_code))]
+        credential: &'static str,
+        #[cfg_attr(windows, allow(dead_code))]
+        file: &'static str,
+    }
+
+    pub const GOOGLE: Slot = Slot { credential: "google-refresh-token", file: "cloud-token" };
+    pub const SESSION: Slot = Slot { credential: "copyc-session", file: "copyc-session" };
+    pub const KEY: Slot = Slot { credential: "copyc-key", file: "copyc-key" };
+
+    pub fn save(dir: &Path, token: &str) -> bool {
+        save_in(GOOGLE, dir, token)
+    }
+
+    pub fn load(dir: &Path) -> Option<String> {
+        load_from(GOOGLE, dir)
+    }
+
+    pub fn delete(dir: &Path) {
+        delete_in(GOOGLE, dir)
     }
 
     #[cfg(windows)]
-    pub fn save(_dir: &Path, token: &str) -> bool {
-        entry().is_some_and(|e| e.set_password(token).is_ok())
+    fn entry(slot: Slot) -> Option<keyring::Entry> {
+        keyring::Entry::new("CopyC", slot.credential).ok()
     }
 
     #[cfg(windows)]
-    pub fn load(_dir: &Path) -> Option<String> {
-        entry()?.get_password().ok()
+    pub fn save_in(slot: Slot, _dir: &Path, value: &str) -> bool {
+        entry(slot).is_some_and(|e| e.set_password(value).is_ok())
     }
 
     #[cfg(windows)]
-    pub fn delete(_dir: &Path) {
-        if let Some(e) = entry() {
+    pub fn load_from(slot: Slot, _dir: &Path) -> Option<String> {
+        entry(slot)?.get_password().ok().filter(|s| !s.is_empty())
+    }
+
+    #[cfg(windows)]
+    pub fn delete_in(slot: Slot, _dir: &Path) {
+        if let Some(e) = entry(slot) {
             let _ = e.delete_credential();
         }
     }
 
     #[cfg(not(windows))]
-    const FILE: &str = "cloud-token";
-
-    #[cfg(not(windows))]
-    pub fn save(dir: &Path, token: &str) -> bool {
+    pub fn save_in(slot: Slot, dir: &Path, value: &str) -> bool {
         use std::{fs::OpenOptions, io::Write, os::unix::fs::OpenOptionsExt};
         let _ = std::fs::create_dir_all(dir);
-        let path = dir.join(FILE);
+        let path = dir.join(slot.file);
         let _ = std::fs::remove_file(&path);
         OpenOptions::new()
             .write(true)
             .create_new(true)
             .mode(0o600)
             .open(path)
-            .and_then(|mut f| f.write_all(token.as_bytes()))
+            .and_then(|mut f| f.write_all(value.as_bytes()))
             .is_ok()
     }
 
     #[cfg(not(windows))]
-    pub fn load(dir: &Path) -> Option<String> {
-        std::fs::read_to_string(dir.join(FILE)).ok().filter(|s| !s.is_empty())
+    pub fn load_from(slot: Slot, dir: &Path) -> Option<String> {
+        std::fs::read_to_string(dir.join(slot.file)).ok().filter(|s| !s.is_empty())
     }
 
     #[cfg(not(windows))]
-    pub fn delete(dir: &Path) {
-        let _ = std::fs::remove_file(dir.join(FILE));
+    pub fn delete_in(slot: Slot, dir: &Path) {
+        let _ = std::fs::remove_file(dir.join(slot.file));
     }
 }
 

@@ -11,6 +11,7 @@
 //!
 //! 剪貼簿裡的圖片、檔案與密碼類內容不會自動同步；只有使用者主動傳送的檔案才會傳到自己的其他電腦。
 
+pub mod account;
 pub mod auth;
 mod ble;
 mod ble_proto;
@@ -18,8 +19,10 @@ mod crypto;
 mod drive;
 pub mod drive_xfer;
 mod file_proto;
+mod handover;
 mod lan;
 mod lan_proto;
+mod member;
 mod relay;
 mod remote_xfer;
 pub use remote_xfer::LIMITS_MB as REMOTE_LIMITS_MB;
@@ -67,18 +70,44 @@ pub enum CloudError {
     Busy,
     /// 登入沒有完成（不會自動重試，請使用者再按一次）
     SignInFailed,
+    /// 這台裝置還沒有加密金鑰：要在另一台已登入的裝置上核准
+    KeyNeeded,
+    /// 這個 Google／Apple 帳號已經用在另一個 CopyC 帳號
+    LinkedElsewhere,
+    /// 只剩一種登入方式時不能解除
+    LastIdentity,
+    /// 伺服器還沒開放「用 Apple 登入」
+    AppleUnavailable,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Account {
+    /// 顯示用的 email（Google 優先，其次 Apple）
     email: String,
+    /// Google 帳號的 sub；這台裝置沒有登入 Google 時是空的
     sub: String,
+    /// CopyC 帳號 ID；伺服器還沒開放帳號功能前登入的舊帳號是 None（只用 Google）
+    #[serde(default)]
+    id: Option<String>,
+    /// 帳號綁定的登入方式
+    #[serde(default)]
+    identities: Vec<account::Identity>,
+    /// 伺服器上帳號金鑰的指紋（最後一次看到的）
+    #[serde(default)]
+    key_id: Option<String>,
+    /// 這台裝置有登入 Google（可以用 Google Drive：歷史備份、跨網路傳檔、金鑰）
+    #[serde(default = "yes")]
+    google: bool,
     /// 下載過的最新檔案修改時間（RFC 3339），之後只下載比它新的
     #[serde(default)]
     last_pull: String,
     #[serde(default)]
     last_sync: Option<u64>,
+}
+
+fn yes() -> bool {
+    true
 }
 
 struct Session {
@@ -101,6 +130,8 @@ pub enum Live {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 struct Config {
     signed_in: bool,
+    /// 這台裝置有登入 Google（Drive 相關功能才會跑）
+    drive: bool,
     backup: bool,
     live: bool,
     lan: bool,
@@ -113,6 +144,7 @@ impl From<&Settings> for Config {
         let remote = crate::remote::features();
         Config {
             signed_in: false,
+            drive: false,
             backup: settings.cloud_backup && remote.backup,
             live: settings.cloud_live && remote.live,
             lan: settings.cloud_lan && remote.lan,
@@ -136,6 +168,16 @@ pub struct Status {
     available: bool,
     signed_in: bool,
     email: Option<String>,
+    /// 帳號綁定的登入方式（google、apple）
+    identities: Vec<account::Identity>,
+    /// 這台裝置有登入 Google（歷史備份、跨網路傳檔可以用）
+    drive: bool,
+    /// 已經是 CopyC 帳號（伺服器開放帳號功能後）
+    account: bool,
+    /// 加密金鑰：ready、needed（要另一台裝置核准）、waiting（等待核准，附驗證碼）
+    key: member::KeyView,
+    /// 其他裝置請求加密金鑰，等這台核准
+    approvals: Vec<member::Approval>,
     device_name: String,
     last_sync: Option<u64>,
     busy: bool,
@@ -176,6 +218,12 @@ pub struct Cloud {
     /// 「重新整理」：中繼斷線時不等退避時間，馬上重連
     relay_now: Notify,
     relay_tx: Mutex<Option<mpsc::UnboundedSender<String>>>,
+    /// CopyC 帳號的存取 token（一小時）
+    copyc: tokio::sync::Mutex<Option<member::Access>>,
+    /// 帳號與金鑰交接的狀態
+    member: member::State,
+    /// 馬上檢查帳號（例如中繼通知有新裝置請求金鑰）
+    account_now: Notify,
     incoming: Mutex<Option<Incoming>>,
     lan: lan::Lan,
     ble: ble::Ble,
@@ -187,8 +235,17 @@ impl Cloud {
     pub fn new(app: AppHandle, dir: PathBuf, settings: &Settings) -> Self {
         let account: Option<Account> = std::fs::read_to_string(dir.join(ACCOUNT_FILE))
             .ok()
-            .and_then(|s| serde_json::from_str(&s).ok())
-            .filter(|_| auth::store::load(&dir).is_some());
+            .and_then(|s| serde_json::from_str::<Account>(&s).ok())
+            .filter(|a| {
+                // 有 Google 的 token，或有 CopyC 帳號的長效 token，才算登入中
+                (a.google && auth::store::load(&dir).is_some())
+                    || (a.id.is_some() && auth::store::load_from(auth::store::SESSION, &dir).is_some())
+            })
+            .map(|mut a| {
+                // Google 的 token 不見了（例如在別處撤銷）但帳號還在：當成只用 Apple
+                a.google = a.google && auth::store::load(&dir).is_some();
+                a
+            });
         let device_id = std::fs::read_to_string(dir.join(DEVICE_FILE))
             .ok()
             .map(|s| s.trim().to_string())
@@ -199,7 +256,11 @@ impl Cloud {
                 let _ = std::fs::write(dir.join(DEVICE_FILE), &id);
                 id
             });
-        let config = Config { signed_in: account.is_some(), ..Config::from(settings) };
+        let config = Config {
+            signed_in: account.is_some(),
+            drive: account.as_ref().is_some_and(|a| a.google),
+            ..Config::from(settings)
+        };
         Self {
             app,
             http: reqwest::Client::builder()
@@ -220,6 +281,9 @@ impl Cloud {
             lan_now: Notify::new(),
             relay_now: Notify::new(),
             relay_tx: Mutex::new(None),
+            copyc: tokio::sync::Mutex::new(None),
+            member: member::State::default(),
+            account_now: Notify::new(),
             incoming: Mutex::new(None),
             lan: lan::Lan::default(),
             ble: ble::Ble::default(),
@@ -234,7 +298,12 @@ impl Cloud {
         Status {
             available: auth::CLIENT_ID.is_some_and(|s| !s.is_empty()),
             signed_in: account.is_some(),
-            email: account.as_ref().map(|a| a.email.clone()),
+            email: account.as_ref().map(|a| a.email.clone()).filter(|e| !e.is_empty()),
+            identities: account.as_ref().map(|a| a.identities.clone()).unwrap_or_default(),
+            drive: account.as_ref().is_some_and(|a| a.google),
+            account: account.as_ref().is_some_and(|a| a.id.is_some()),
+            key: self.member.view(),
+            approvals: self.member.approvals(),
             device_name: self.name(),
             last_sync: account.and_then(|a| a.last_sync),
             busy: rt.busy,
@@ -283,7 +352,7 @@ impl Cloud {
             self.changed();
         }
         self.config.send_if_modified(|c| {
-            let next = Config { signed_in: c.signed_in, ..Config::from(settings) };
+            let next = Config { signed_in: c.signed_in, drive: c.drive, ..Config::from(settings) };
             std::mem::replace(c, next) != next
         });
     }
@@ -294,7 +363,11 @@ impl Cloud {
     }
 
     fn set_signed_in(&self, signed_in: bool) {
-        self.config.send_modify(|c| c.signed_in = signed_in);
+        let drive = signed_in && self.account.lock().as_ref().is_some_and(|a| a.google);
+        self.config.send_modify(|c| {
+            c.signed_in = signed_in;
+            c.drive = drive;
+        });
     }
 
     /// 有新的本機紀錄：稍後同步一次。
@@ -320,6 +393,7 @@ impl Cloud {
         *self.ble.last_error.lock() = None;
         self.transfers.remote.refresh();
         self.sync_now.notify_one();
+        self.account_now.notify_one();
         self.changed();
     }
 
@@ -356,19 +430,63 @@ impl Cloud {
         let tokens = auth::sign_in(&self.http, page).await?;
         let refresh = tokens.refresh_token.clone().ok_or(CloudError::Network)?;
         let claims = tokens.id_token.as_deref().and_then(auth::claims).ok_or(CloudError::Network)?;
+        let id_token = tokens.id_token.clone().unwrap_or_default();
+        // 已經用 Apple 登入（這台沒有 Google）：把 Google 綁到同一個帳號
+        let linking = self.account.lock().as_ref().is_some_and(|a| a.id.is_some() && !a.google);
+        if linking {
+            let linked = match self.copyc_access().await {
+                Ok(access) => account::link_google(&self.http, &access, &id_token).await.map_err(CloudError::from),
+                Err(e) => Err(e),
+            };
+            let info = match linked {
+                Ok(info) => info,
+                Err(e) => {
+                    auth::revoke(&self.http, &refresh).await;
+                    return Err(e);
+                }
+            };
+            if !auth::store::save(&self.dir, &refresh) {
+                return Err(CloudError::Network);
+            }
+            *self.session.lock().await = Some(session_from(tokens, None));
+            if let Some(a) = self.account.lock().as_mut() {
+                a.google = true;
+                a.sub = claims.sub;
+            }
+            self.apply_account(info);
+            // 有 Google Drive 之後，Drive 上的金鑰為準（背景會比對並通知其他裝置）
+            *self.key.lock() = None;
+            if let Some(store) = self.app.state::<crate::state::AppState>().store.get() {
+                let _ = store.mark_all_unsynced();
+            }
+            self.set_signed_in(true);
+            self.account_now.notify_one();
+            return Ok(());
+        }
         if !auth::store::save(&self.dir, &refresh) {
             return Err(CloudError::Network);
         }
         *self.session.lock().await = Some(session_from(tokens, None));
         *self.key.lock() = None;
-        *self.account.lock() =
-            Some(Account { email: claims.email, sub: claims.sub, last_pull: String::new(), last_sync: None });
+        *self.account.lock() = Some(Account {
+            email: claims.email.clone(),
+            sub: claims.sub,
+            id: None,
+            identities: vec![account::Identity { provider: "google".into(), email: Some(claims.email) }],
+            key_id: None,
+            google: true,
+            last_pull: String::new(),
+            last_sync: None,
+        });
         self.save_account();
         // 這台電腦既有的紀錄都要備份到（可能是新的）帳號
         if let Some(store) = self.app.state::<crate::state::AppState>().store.get() {
             let _ = store.mark_all_unsynced();
         }
+        // CopyC 帳號：伺服器開放了就同時登入（沒開放也不影響 Google 同步，背景之後會再試）
+        self.copyc_with_google(&id_token).await;
         self.set_signed_in(true);
+        self.account_now.notify_one();
         Ok(())
     }
 
@@ -377,11 +495,20 @@ impl Cloud {
         if let Some(token) = auth::store::load(&self.dir) {
             auth::revoke(&self.http, &token).await;
         }
+        if let Some(token) = auth::store::load_from(auth::store::SESSION, &self.dir) {
+            account::sign_out(&self.http, &token).await;
+        }
         self.forget();
     }
 
     fn forget(&self) {
         auth::store::delete(&self.dir);
+        auth::store::delete_in(auth::store::SESSION, &self.dir);
+        auth::store::delete_in(auth::store::KEY, &self.dir);
+        if let Ok(mut c) = self.copyc.try_lock() {
+            *c = None;
+        }
+        self.member.reset();
         let _ = std::fs::remove_file(self.dir.join(ACCOUNT_FILE));
         *self.account.lock() = None;
         *self.key.lock() = None;
@@ -428,8 +555,13 @@ impl Cloud {
                 }
                 Err(CloudError::SignedOut) => {
                     drop(guard);
-                    self.forget();
-                    self.update(|rt| rt.error = Some(CloudError::SignedOut));
+                    if self.has_copyc() {
+                        // 還有 CopyC 帳號（例如也綁了 Apple）：只是這台不能再用 Google Drive
+                        self.drop_google();
+                    } else {
+                        self.forget();
+                        self.update(|rt| rt.error = Some(CloudError::SignedOut));
+                    }
                     return Err(CloudError::SignedOut);
                 }
                 Err(e) => return Err(e),
@@ -461,7 +593,9 @@ impl Cloud {
         let files = if files.iter().any(|f| f.name == KEY_FILE) {
             files
         } else {
-            let body = serde_json::json!({ "v": 1, "key": Key::generate().to_base64() }).to_string();
+            // 用 Apple 登入後才綁 Google：沿用這台已經有的金鑰，其他裝置不用重新核准
+            let key = self.saved_key().unwrap_or_else(Key::generate);
+            let body = serde_json::json!({ "v": 1, "key": key.to_base64() }).to_string();
             drive.create(KEY_FILE, body.into_bytes()).await?;
             relisted = drive.list().await?;
             &relisted[..]
@@ -492,14 +626,20 @@ impl Cloud {
         Ok(key)
     }
 
+    /// 帳號的加密金鑰：有 Google Drive 就以 Drive 上的為準；沒有就用這台保存的（由另一台裝置核准給的）。
     async fn key(&self) -> Result<Key, CloudError> {
         if let Some(k) = self.key.lock().clone() {
             return Ok(k);
         }
-        let token = self.access_token().await?;
-        let drive = Drive { http: &self.http, token: &token };
-        let files = drive.list().await?;
-        self.load_key(&drive, &files).await
+        if self.config.borrow().drive {
+            let token = self.access_token().await?;
+            let drive = Drive { http: &self.http, token: &token };
+            let files = drive.list().await?;
+            return self.load_key(&drive, &files).await;
+        }
+        let key = self.local_key().ok_or(CloudError::KeyNeeded)?;
+        *self.key.lock() = Some(key.clone());
+        Ok(key)
     }
 
     /* ---------------- 即時同步 ---------------- */
@@ -626,6 +766,8 @@ pub fn start(app: &AppHandle) {
     tauri::async_runtime::spawn(async move { remote_xfer::run(a).await });
     let a = app.clone();
     tauri::async_runtime::spawn(async move { ble::run(a).await });
+    let a = app.clone();
+    tauri::async_runtime::spawn(async move { member::run(a).await });
     let a = app.clone();
     std::thread::spawn(move || transfer::cleanup(&a));
 }

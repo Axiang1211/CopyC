@@ -1176,7 +1176,7 @@ async function refreshCloud() {
 }
 
 /** 需要按兩次才執行的按鈕（登出、刪除雲端資料）。 */
-function confirmClick(btn, idleKey, action) {
+function confirmClick(btn, idleKey, action, confirmKey = 'sync.signOutConfirm') {
   let armed = 0;
   const reset = () => {
     clearTimeout(armed);
@@ -1186,7 +1186,7 @@ function confirmClick(btn, idleKey, action) {
   };
   btn.addEventListener('click', () => {
     if (!armed) {
-      btn.textContent = t('sync.signOutConfirm');
+      btn.textContent = t(confirmKey);
       btn.classList.add('is-armed');
       armed = setTimeout(reset, 3000);
       return;
@@ -1211,6 +1211,9 @@ function renderCloud() {
     btn.disabled = !cloud.available || cloud.busy;
     btn.querySelector('span').textContent = t(cloud.busy ? 'sync.signingIn' : 'sync.signIn');
   }
+  $('#sync-apple').disabled = cloud.busy;
+  $('#ob-apple').disabled = cloud.busy;
+  renderAccount();
 
   if (signedIn) {
     $('#sync-email').textContent = cloud.email ?? '';
@@ -1233,11 +1236,136 @@ function renderCloud() {
   }
 
   const note = $('#sync-note');
-  const error = cloud.error && cloud.error !== 'cancelled' ? t(`sync.err.${cloud.error}`) : '';
+  const failed = cloud.error ?? actionError;
+  const error = failed && failed !== 'cancelled' ? t(`sync.err.${failed}`) : '';
   const text = cloud.available ? error : t('sync.unavailable');
   note.textContent = text;
   note.hidden = !text;
 }
+
+/* ---------- CopyC 帳號：Google／Apple、加密金鑰、其他裝置的請求 ---------- */
+
+// 指令（解除綁定、刪除帳號、核准…）失敗時的錯誤，顯示在同步頁的提示裡，幾秒後清掉
+let actionError = null;
+function showActionError(e) {
+  actionError = typeof e === 'string' ? e : 'network';
+  renderCloud();
+  clearTimeout(showActionError.timer);
+  showActionError.timer = setTimeout(() => {
+    actionError = null;
+    renderCloud();
+  }, 6000);
+}
+
+const PROVIDER_NAME = { google: 'Google', apple: 'Apple' };
+
+function renderAccount() {
+  const signedIn = Boolean(cloud?.signedIn);
+  const hasAccount = signedIn && cloud.account;
+  $('#sync-account').hidden = !hasAccount;
+  if (hasAccount) {
+    const ids = cloud.identities ?? [];
+    $('#sync-ids').replaceChildren(
+      ...['google', 'apple'].map((provider) => {
+        const id = ids.find((i) => i.provider === provider);
+        if (!id) {
+          const link = document.createElement('button');
+          link.type = 'button';
+          link.className = 'btn btn-small';
+          link.textContent = t(provider === 'google' ? 'sync.linkGoogle' : 'sync.linkApple');
+          link.disabled = cloud.busy;
+          link.addEventListener('click', provider === 'google' ? signIn : signInApple);
+          return link;
+        }
+        const chip = document.createElement('span');
+        chip.className = 'sync-id';
+        const name = document.createElement('b');
+        name.textContent = PROVIDER_NAME[provider];
+        chip.append(name);
+        if (id.email) {
+          const email = document.createElement('span');
+          email.textContent = id.email;
+          chip.append(email);
+        }
+        if (ids.length > 1) {
+          const unlink = document.createElement('button');
+          unlink.type = 'button';
+          unlink.className = 'btn btn-small';
+          unlink.textContent = t('sync.unlink');
+          confirmClick(unlink, 'sync.unlink', () => invoke('cloud_unlink', { provider }).catch(showActionError).finally(refreshCloud));
+          chip.append(unlink);
+        }
+        return chip;
+      }),
+    );
+  }
+  // 這台沒有登入 Google：Drive 的功能停用
+  $('#sync-nodrive').hidden = !hasAccount || cloud.drive;
+  $('#sync-use-google').disabled = !cloud?.available || cloud?.busy;
+
+  // 這台還沒有加密金鑰
+  const key = cloud?.key?.state;
+  const box = $('#sync-key');
+  box.hidden = !signedIn || cloud.drive || !['waiting', 'denied'].includes(key);
+  $('#sync-key-wait').hidden = key !== 'waiting';
+  $('#sync-key-denied').hidden = key !== 'denied';
+  if (key === 'waiting') $('#sync-key-code').textContent = formatCode(cloud.key.code);
+
+  // 其他裝置請求加密金鑰
+  $('#sync-approvals').replaceChildren(
+    ...(signedIn ? cloud.approvals ?? [] : []).map((a) => {
+      const card = document.createElement('div');
+      card.className = 'sync-approval';
+      const h = document.createElement('h3');
+      h.textContent = t('sync.approveTitle', a.name);
+      const p = document.createElement('p');
+      p.textContent = t('sync.approveDesc', formatCode(a.code));
+      const code = document.createElement('p');
+      code.className = 'sync-code';
+      const label = document.createElement('span');
+      label.textContent = t('sync.keyCode');
+      const b = document.createElement('b');
+      b.className = 'num';
+      b.textContent = formatCode(a.code);
+      code.append(label, ' ', b);
+      const btns = document.createElement('div');
+      btns.className = 'sync-approval-btns';
+      const answer = (allow) => (e) => {
+        e.currentTarget.disabled = true;
+        invoke('cloud_key_answer', { id: a.id, allow }).catch(showActionError).finally(refreshCloud);
+      };
+      const deny = document.createElement('button');
+      deny.type = 'button';
+      deny.className = 'btn';
+      deny.textContent = t('sync.deny');
+      deny.addEventListener('click', answer(false));
+      const allow = document.createElement('button');
+      allow.type = 'button';
+      allow.className = 'btn btn-primary';
+      allow.textContent = t('sync.allow');
+      allow.addEventListener('click', answer(true));
+      btns.append(deny, allow);
+      card.append(h, p, code, btns);
+      return card;
+    }),
+  );
+
+  // 刪除：有 CopyC 帳號時刪除整個帳號，否則（舊的只用 Google）刪除 Drive 上的資料
+  $('#sync-delete-row h3').textContent = t(hasAccount ? 'sync.deleteAccount' : 'sync.delete');
+  $('#sync-delete-row p').textContent = t(hasAccount ? 'sync.deleteAccountDesc' : 'sync.deleteDesc');
+}
+
+/** 123456 → 123 456（比較好對照） */
+const formatCode = (code) => String(code ?? '').replace(/^(\d{3})(\d{3})$/, '$1 $2');
+
+async function signInApple() {
+  await invoke('cloud_sign_in_apple', { page: t('sync.browserDone') }).catch(() => {});
+  await refreshCloud();
+}
+$('#sync-apple').addEventListener('click', signInApple);
+$('#sync-use-google').addEventListener('click', () => signIn());
+confirmClick($('#sync-key-reset'), 'sync.keyReset', () => invoke('cloud_key_reset').catch(showActionError).finally(refreshCloud), 'sync.keyResetConfirm');
+$('#sync-key-retry').addEventListener('click', () => invoke('cloud_key_retry').finally(refreshCloud));
 
 async function signIn() {
   await invoke('cloud_sign_in', { page: t('sync.browserDone') }).catch(() => {});
@@ -1247,7 +1375,11 @@ async function signIn() {
 $('#sync-signin').addEventListener('click', signIn);
 $('#sync-now').addEventListener('click', () => invoke('cloud_sync_now'));
 confirmClick($('#sync-signout'), 'sync.signOut', () => invoke('cloud_sign_out').finally(refreshCloud));
-confirmClick($('#sync-delete'), 'sync.deleteBtn', () => invoke('cloud_delete_all').catch(() => {}).finally(refreshCloud));
+confirmClick($('#sync-delete'), 'sync.deleteBtn', () =>
+  invoke(cloud?.account ? 'cloud_delete_account' : 'cloud_delete_all')
+    .catch(showActionError)
+    .finally(refreshCloud),
+);
 
 /* ---------------- 首次使用引導 ---------------- */
 
@@ -1352,6 +1484,7 @@ function renderOnboarding() {
   );
   const signedIn = cloud?.signedIn;
   $('#ob-signin').hidden = Boolean(signedIn);
+  $('#ob-apple').hidden = Boolean(signedIn);
   $('#ob-sync-state').textContent = signedIn ? t('ob.syncDone', cloud.email ?? '') : '';
   $('#ob-done-lead').textContent = t(overview.platform === 'macos' ? 'ob.doneMac' : 'ob.doneWin');
 }
@@ -1361,6 +1494,7 @@ $('#ob-back').addEventListener('click', () => obStep(obIndex - 1));
 $('#ob-skip').addEventListener('click', closeOnboarding);
 $('#ob-preview').addEventListener('click', () => invoke('preview_hud', { kind: 'text' }));
 $('#ob-signin').addEventListener('click', signIn);
+$('#ob-apple').addEventListener('click', signInApple);
 $('#onboarding-open').addEventListener('click', openOnboarding);
 $('#ob-copy').addEventListener('click', async () => {
   const text = $('#ob-sample').textContent;

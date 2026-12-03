@@ -61,18 +61,27 @@ async fn connect(
     config: &mut tokio::sync::watch::Receiver<super::Config>,
 ) -> Result<(), CloudError> {
     let key = cloud.key().await?;
-    let id_token = cloud.id_token().await?;
-    // 帶上這台裝置的 ID，中繼才知道 `skip` 指的是哪條連線
-    let url = format!("{RELAY_URL}?d={}", cloud.device_id);
+    // CopyC 帳號的存取 token；舊的只用 Google 的登入（伺服器還沒開放帳號功能）改用 Google 的 id_token
+    let (token, copyc) = match cloud.copyc_access().await {
+        Ok(token) => (token, true),
+        Err(CloudError::Unavailable) if cloud.config.borrow().drive => (cloud.id_token().await?, false),
+        Err(e) => return Err(e),
+    };
+    // 帶上這台裝置的 ID，中繼才知道 `skip` 指的是哪條連線；v=2 表示看得懂伺服器的通知
+    let url = format!("{RELAY_URL}?d={}{}", cloud.device_id, if copyc { "&v=2" } else { "" });
     let mut req = url.into_client_request().map_err(|_| CloudError::Network)?;
-    let auth = format!("Bearer {id_token}").parse().map_err(|_| CloudError::Network)?;
+    let auth = format!("Bearer {token}").parse().map_err(|_| CloudError::Network)?;
     req.headers_mut().insert("Authorization", auth);
     let (ws, _) = match tokio_tungstenite::connect_async(req).await {
         Ok(ok) => ok,
         Err(tungstenite::Error::Http(resp)) => {
             return Err(match resp.status().as_u16() {
                 401 => {
-                    cloud.drop_id_token().await;
+                    if copyc {
+                        *cloud.copyc.lock().await = None;
+                    } else {
+                        cloud.drop_id_token().await;
+                    }
                     CloudError::Network
                 }
                 404 | 503 => CloudError::Unavailable,
@@ -96,6 +105,9 @@ async fn connect(
         tokio::select! {
             msg = stream.next() => match msg {
                 Some(Ok(Message::Text(text))) if text != "pong" => {
+                    if cloud.relay_notice(&text) {
+                        continue;
+                    }
                     if !receive(app, cloud, &key, &text, None) {
                         // 解不開：可能另一台裝置換了金鑰，重新讀取後再連
                         *cloud.key.lock() = None;

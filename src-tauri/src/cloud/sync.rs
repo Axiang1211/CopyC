@@ -42,7 +42,8 @@ pub async fn run(app: AppHandle) {
     let mut config = cloud.config.subscribe();
     loop {
         let c = *config.borrow_and_update();
-        if !(c.signed_in && c.backup) {
+        // 歷史備份放在 Google Drive：這台要有登入 Google
+        if !(c.signed_in && c.backup && c.drive) {
             if config.changed().await.is_err() {
                 return;
             }

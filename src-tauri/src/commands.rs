@@ -183,6 +183,46 @@ pub async fn cloud_sign_out(app: AppHandle) -> Result<(), CloudError> {
     Ok(())
 }
 
+/// 用 Apple 登入；已經登入時是把 Apple ID 綁到同一個帳號。
+#[tauri::command]
+pub async fn cloud_sign_in_apple(app: AppHandle, page: String) -> Result<(), CloudError> {
+    let page: String = page.chars().take(200).collect();
+    app.state::<Cloud>().sign_in_apple(&page).await
+}
+
+/// 解除綁定 google 或 apple（帳號至少要留一種）。
+#[tauri::command]
+pub async fn cloud_unlink(app: AppHandle, provider: String) -> Result<(), CloudError> {
+    if provider != "google" && provider != "apple" {
+        return Ok(());
+    }
+    app.state::<Cloud>().unlink(&provider).await
+}
+
+/// 刪除 CopyC 帳號（含 Google Drive 上的 CopyC 資料），然後登出。
+#[tauri::command]
+pub async fn cloud_delete_account(app: AppHandle) -> Result<(), CloudError> {
+    app.state::<Cloud>().delete_account().await
+}
+
+/// 核准或拒絕另一台裝置的加密金鑰請求。
+#[tauri::command]
+pub async fn cloud_key_answer(app: AppHandle, id: String, allow: bool) -> Result<(), CloudError> {
+    app.state::<Cloud>().answer_request(&id, allow).await
+}
+
+/// 沒有其他裝置可以核准：在這台建立新的加密金鑰。
+#[tauri::command]
+pub async fn cloud_key_reset(app: AppHandle) -> Result<(), CloudError> {
+    app.state::<Cloud>().reset_key().await
+}
+
+/// 被拒絕後重新請求金鑰。
+#[tauri::command]
+pub fn cloud_key_retry(cloud: tauri::State<'_, Cloud>) {
+    cloud.retry_key_request();
+}
+
 #[tauri::command]
 pub fn cloud_sync_now(cloud: tauri::State<'_, Cloud>) {
     cloud.sync_now();

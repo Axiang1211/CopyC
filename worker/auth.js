@@ -1,5 +1,6 @@
 // CopyC 帳號的 HTTP 介面（App 呼叫）：
 //
+//   GET  /api/auth/config          開放了哪些登入方式
 //   POST /api/auth/google          用 Google 登入（電腦版 id_token、Android access token）
 //   POST /api/auth/apple           用 Apple 登入（iPhone / iPad / Mac App Store 的原生登入）
 //   GET  /auth/apple/start         用 Apple 登入（網頁流程：電腦版、Android；也用來「連結 Apple ID」）
@@ -103,6 +104,8 @@ export async function accountApi(request, env, path) {
   if (ip && (await db.limited(ip, 120, HOUR))) return json({ error: 'rate' }, 429);
 
   /* ---------- 登入 ---------- */
+  // 伺服器開放了哪些登入方式（App 決定要不要打開 Apple 登入的網頁）
+  if (path === '/api/auth/config' && request.method === 'GET') return json({ accounts: true, apple: Boolean(appleConfig(env)) });
   if (path.startsWith('/api/auth/')) {
     if (request.method !== 'POST') return json({ error: 'method' }, 405);
     const body = await readJson(request);

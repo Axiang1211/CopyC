@@ -287,6 +287,12 @@ test('api: sign in with a one-time code, approve a new device, delete the accoun
   assert.equal((await call(env, 'GET', '/api/account', { token: tokenA })).status, 401, 'old access token no longer finds the account');
 });
 
+test('api: config tells the apps whether Sign in with Apple is available', async () => {
+  const env = fakeEnv();
+  assert.deepEqual((await call(env, 'GET', '/api/auth/config')).data, { accounts: true, apple: false });
+  assert.deepEqual((await call({ ...env, APPLE_SERVICES_ID: 'top.dreamsworld.copyc.signin' }, 'GET', '/api/auth/config')).data, { accounts: true, apple: true });
+});
+
 test('api: not configured without the session secret', async () => {
   const env = { ...fakeEnv(), SESSION_SECRET: '' };
   assert.equal((await call(env, 'POST', '/api/auth/exchange', { body: { code: 'x', device: DEV_A } })).status, 503);
