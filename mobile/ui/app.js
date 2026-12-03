@@ -1,6 +1,8 @@
 // CopyC Android 的畫面：登入、把剪貼簿傳到電腦、最近／歷史紀錄（可搜尋與分類篩選）、設定。
 // 文字在 i18n.js（T、LANG、LOCALE）。
 const { invoke } = window.__TAURI__.core;
+/** 伺服器開通「用 Apple 登入」了沒（見下方 apple_available）；還沒開通就不顯示 Apple 的按鈕。 */
+let appleOk = false;
 const { listen } = window.__TAURI__.event;
 const $ = (s) => document.querySelector(s);
 const bridge = window.CopyCAndroid;
@@ -476,7 +478,10 @@ function renderAccount() {
   if (!card.hidden) {
     const ids = status.identities ?? [];
     $('#id-list').replaceChildren(
-      ...['google', 'apple'].map((provider) => {
+      ...['google', 'apple']
+        // Apple 登入還沒開通時，不顯示「綁定 Apple」
+        .filter((provider) => provider !== 'apple' || appleOk || ids.some((i) => i.provider === 'apple'))
+        .map((provider) => {
         const id = ids.find((i) => i.provider === provider);
         const row = document.createElement('div');
         row.className = `id-row${id ? '' : ' is-unlinked'}`;
@@ -752,6 +757,16 @@ async function signInGoogle() {
   }
   refresh();
 }
+
+/** 伺服器開通「用 Apple 登入」了沒；還沒開通就不顯示 Apple 的按鈕（開通後不用更新 App）。 */
+$('#sign-in-apple').hidden = true;
+invoke('apple_available')
+  .then((ok) => {
+    appleOk = Boolean(ok);
+    $('#sign-in-apple').hidden = !appleOk;
+    refresh();
+  })
+  .catch(() => {});
 
 $('#sign-in-apple').addEventListener('click', () => {
   closeSignIn();

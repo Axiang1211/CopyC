@@ -158,6 +158,11 @@ impl Cloud {
 
     /* ---------------- 用 Apple 登入（瀏覽器） ---------------- */
 
+    /// 伺服器開通「用 Apple 登入」了沒；還沒開通時畫面上不顯示 Apple 的按鈕。
+    pub async fn apple_available(&self) -> bool {
+        account::apple_available(&self.http).await.unwrap_or(false)
+    }
+
     /// 開始用 Apple 登入（已經登入時是綁定 Apple）：回傳要在瀏覽器打開的網址。
     pub async fn apple_start(&self) -> Result<String, CloudError> {
         if !account::apple_available(&self.http).await.unwrap_or(false) {

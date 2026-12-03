@@ -205,6 +205,12 @@ pub async fn cloud_delete_account(app: AppHandle) -> Result<(), CloudError> {
     app.state::<Cloud>().delete_account().await
 }
 
+/// 伺服器開通「用 Apple 登入」了沒（還沒開通就不顯示 Apple 的按鈕）。
+#[tauri::command]
+pub async fn cloud_apple_available(app: AppHandle) -> bool {
+    app.state::<Cloud>().apple_available().await
+}
+
 /// 會員中心：管理訂閱的頁面（Microsoft 帳戶的「服務與訂閱」），用來取消每月支持。
 #[tauri::command]
 pub fn open_subscriptions() {

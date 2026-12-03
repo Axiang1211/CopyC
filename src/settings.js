@@ -4,6 +4,8 @@ import { applyI18n, formatNumber, getLang, locale, setLang, setOverrides, t } fr
 import { CUSTOM_TIER, THEMES, allowed, applyTheme, resolveTheme } from './shared/themes.js';
 
 const { invoke } = window.__TAURI__.core;
+/** 伺服器開通「用 Apple 登入」了沒（見下方 apple_available）；還沒開通就不顯示 Apple 的按鈕。 */
+let appleOk = false;
 const { listen } = window.__TAURI__.event;
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -1217,6 +1219,7 @@ function renderCloud() {
     btn.querySelector('span').textContent = t(cloud.busy ? 'sync.signingIn' : 'sync.signIn');
   }
   $('#sync-apple').disabled = cloud.busy;
+  $('#sync-apple').hidden = !appleOk;
   renderMember();
   renderThemes();
   $('#ob-apple').disabled = cloud.busy;
@@ -1273,7 +1276,10 @@ function renderAccount() {
   if (hasAccount) {
     const ids = cloud.identities ?? [];
     $('#sync-ids').replaceChildren(
-      ...['google', 'apple'].map((provider) => {
+      ...['google', 'apple']
+        // Apple 登入還沒開通時，不顯示「綁定 Apple」
+        .filter((provider) => provider !== 'apple' || appleOk || ids.some((i) => i.provider === 'apple'))
+        .map((provider) => {
         const id = ids.find((i) => i.provider === provider);
         if (!id) {
           const link = document.createElement('button');
@@ -1364,6 +1370,14 @@ function renderAccount() {
 
 /** 123456 → 123 456（比較好對照） */
 const formatCode = (code) => String(code ?? '').replace(/^(\d{3})(\d{3})$/, '$1 $2');
+
+/** 伺服器開通「用 Apple 登入」了沒；還沒開通就不顯示 Apple 的按鈕（開通後不用更新 App）。 */
+invoke('cloud_apple_available')
+  .then((ok) => {
+    appleOk = Boolean(ok);
+    if (cloud) renderCloud();
+  })
+  .catch(() => {});
 
 async function signInApple() {
   await invoke('cloud_sign_in_apple', { page: t('sync.browserDone') }).catch(() => {});
@@ -1491,7 +1505,7 @@ function renderOnboarding() {
   );
   const signedIn = cloud?.signedIn;
   $('#ob-signin').hidden = Boolean(signedIn);
-  $('#ob-apple').hidden = Boolean(signedIn);
+  $('#ob-apple').hidden = Boolean(signedIn) || !appleOk;
   $('#ob-sync-state').textContent = signedIn ? t('ob.syncDone', cloud.email ?? '') : '';
   $('#ob-done-lead').textContent = t(overview.platform === 'macos' ? 'ob.doneMac' : 'ob.doneWin');
 }

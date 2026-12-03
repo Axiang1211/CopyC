@@ -208,6 +208,11 @@ impl Cloud {
 
     /* ---------------- 用 Apple 登入、綁定、解除、刪除 ---------------- */
 
+    /// 伺服器開通「用 Apple 登入」了沒；還沒開通時畫面上不顯示 Apple 的按鈕。
+    pub async fn apple_available(&self) -> bool {
+        account::apple_available(&self.http).await.unwrap_or(false)
+    }
+
     /// 用 Apple 登入；已經登入時是「綁定 Apple」到同一個帳號。
     pub async fn sign_in_apple(&self, page: &str) -> Result<(), CloudError> {
         {

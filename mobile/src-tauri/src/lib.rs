@@ -27,6 +27,12 @@ async fn sign_in(app: tauri::AppHandle) -> Result<(), CloudError> {
     app.state::<Cloud>().sign_in().await
 }
 
+/// 伺服器開通「用 Apple 登入」了沒（還沒開通就不顯示 Apple 的按鈕）。
+#[tauri::command]
+async fn apple_available(app: tauri::AppHandle) -> bool {
+    app.state::<Cloud>().apple_available().await
+}
+
 /// 用 Apple 登入（已經登入時是綁定 Apple）：回傳要在瀏覽器打開的網址。
 #[tauri::command]
 async fn apple_start(app: tauri::AppHandle) -> Result<String, CloudError> {
@@ -235,6 +241,7 @@ pub fn run() {
             status,
             sign_in,
             sign_out,
+            apple_available,
             apple_start,
             apple_finish,
             unlink,

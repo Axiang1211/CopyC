@@ -70,6 +70,7 @@ pub fn run() {
             commands::store_buy,
             commands::store_sync,
             commands::open_subscriptions,
+            commands::cloud_apple_available,
             commands::cloud_sync_now,
             commands::cloud_refresh,
             commands::report_open,
