@@ -42,7 +42,7 @@ import {
 } from './account-core.js';
 import { AUTHORIZE_URL, appleConfig, appleKeys, exchangeCode, revoke, verifyAppleToken } from './apple.js';
 import { googleKeys, idTokenInfo } from './google-jwt.js';
-import { acknowledgeSubscription, accessToken as playToken, consume, parseNotification, serviceAccount, verifyProduct, verifySubscription } from './google-play.js';
+import { acknowledgeSubscription, accessToken as playToken, consume, parseNotification, probe, serviceAccount, verifyProduct, verifySubscription } from './google-play.js';
 import { accessTokenInfo, isJwt } from './google-access.js';
 
 const HOUR = 3_600_000;
@@ -407,6 +407,30 @@ async function recordStorePurchase(env, db, account, body) {
     return { ok: true };
   } catch {
     return { ok: false, error: 'upstream', status: 502 };
+  }
+}
+
+/**
+ * 設定檢查（不含任何祕密）：服務帳戶有沒有設定、能不能換到 token、Play API 的權限生效了沒。
+ * GET /api/store/google/status
+ */
+export async function playStatus(request, env) {
+  if (!env.ACCOUNTS) return json({ error: 'not_configured' }, 503);
+  const ip = request.headers.get('CF-Connecting-IP') ?? '';
+  if (await accounts(env).limited(`rl:playstatus:${ip}`, 30, HOUR)) return json({ error: 'rate' }, 429);
+  const sa = serviceAccount(env);
+  if (!sa) return json({ serviceAccount: false });
+  let access;
+  try {
+    access = await playToken(sa);
+  } catch (e) {
+    return json({ serviceAccount: true, token: false, detail: String(e?.message ?? '') });
+  }
+  try {
+    const p = await probe(access);
+    return json({ serviceAccount: true, token: true, playApi: p.ok, status: p.status, reason: p.reason });
+  } catch {
+    return json({ serviceAccount: true, token: true, playApi: false, status: 0 });
   }
 }
 

@@ -10,7 +10,7 @@ import { googleKeys, verifyIdToken } from './google-jwt.js';
 import { isJwt, verifyAccessToken } from './google-access.js';
 import { deviceParam, versionParam } from './relay-route.js';
 import { isCopyCToken, verifyToken } from './account-core.js';
-import { accountApi, appleWeb, playNotification } from './auth.js';
+import { accountApi, appleWeb, playNotification, playStatus } from './auth.js';
 import { LIMITS, parseReport } from './reports-core.js';
 import { accessConfig, accessKeys, verifyAccess } from './access.js';
 import { ADMIN_CSS, ADMIN_HTML, ADMIN_JS } from './admin-page.js';
@@ -88,6 +88,7 @@ async function api(request, env) {
   const path = new URL(request.url).pathname;
   if (path.startsWith('/api/auth/') || path === '/api/account' || path.startsWith('/api/account/')) return accountApi(request, env, path);
   if (path === '/api/store/google') return playNotification(request, env);
+  if (path === '/api/store/google/status') return playStatus(request, env);
   if (!env.REPORTS) return json({ error: 'not_configured' }, 503);
   if (path === '/api/report') {
     if (request.method !== 'POST') return json({ error: 'method' }, 405);

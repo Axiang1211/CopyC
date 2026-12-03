@@ -58,6 +58,22 @@ async function call(token, path, method = 'GET', fetchImpl = fetch) {
 }
 
 /**
+ * 檢查服務帳戶能不能呼叫 Play API（用一個假的購買憑證查詢）：
+ * 有權限時 Google 回 400／404（憑證無效）；權限還沒生效時回 401／403。只回傳狀態碼與 Google 的錯誤原因。
+ */
+export async function probe(token, fetchImpl = fetch) {
+  const res = await fetchImpl(`${API}/${PACKAGE}/purchases/products/top.dreamsworld.copyc.tip.1/tokens/copyc-probe`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  let reason = '';
+  try {
+    const body = await res.json();
+    reason = String(body?.error?.errors?.[0]?.reason ?? body?.error?.status ?? '');
+  } catch {}
+  return { status: res.status, ok: res.status === 400 || res.status === 404 || res.status === 410, reason };
+}
+
+/**
  * 確認一筆一次性購買。回傳 { ok, orderId, account, at } 或 { ok: false, error }。
  * 只接受「已付款」（purchaseState 0）的購買。
  */
