@@ -248,6 +248,15 @@ pub async fn delete(http: &reqwest::Client, access: &str) -> Result<(), ApiError
     send::<serde_json::Value>(http.delete(format!("{API}/api/account")).bearer_auth(access)).await.map(|_| ())
 }
 
+/// 商店買完後把購買憑證交給伺服器：伺服器向商店確認、記錄，回傳更新後的帳號（會員等級）。
+/// `store` 目前是 "google"（Android）。伺服器的錯誤代碼（pending、other_account…）在 Conflict 裡。
+#[allow(dead_code)] // 電腦版之後接 Microsoft Store／App Store 時使用
+pub async fn purchase(http: &reqwest::Client, access: &str, store: &str, product: &str, token: &str) -> Result<AccountInfo, ApiError> {
+    send::<AccountOut>(post(http, "/api/account/purchase", Some(access), json!({ "store": store, "productId": product, "token": token })))
+        .await
+        .map(|a| a.account)
+}
+
 /// 用 Apple 登入（或綁定 Apple）的網頁。`ret` 是登入完成後跳回來的地方（本機回呼或 copyc://auth）。
 pub fn apple_start_url(ret: &str, state: &str, ticket: Option<&str>) -> String {
     let mut url = reqwest::Url::parse(&format!("{API}/auth/apple/start")).expect("valid URL");

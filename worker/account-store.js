@@ -49,6 +49,10 @@ export class AccountStore {
         PRIMARY KEY (store, tx)
       );
       CREATE INDEX IF NOT EXISTS purchases_account ON purchases (account);
+      CREATE TABLE IF NOT EXISTS purchase_tokens (
+        store TEXT NOT NULL, token TEXT NOT NULL, account TEXT NOT NULL, product TEXT NOT NULL,
+        PRIMARY KEY (store, token)
+      );
       CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL);
     `);
   }
@@ -136,7 +140,7 @@ export class AccountStore {
     const apple = this.rows("SELECT apple_refresh FROM identities WHERE account = ? AND provider = 'apple' AND apple_refresh != ''", account).map(
       (r) => r.apple_refresh,
     );
-    for (const table of ['identities', 'sessions', 'codes', 'key_requests', 'purchases']) this.run(`DELETE FROM ${table} WHERE account = ?`, account);
+    for (const table of ['identities', 'sessions', 'codes', 'key_requests', 'purchases', 'purchase_tokens']) this.run(`DELETE FROM ${table} WHERE account = ?`, account);
     this.run('DELETE FROM accounts WHERE id = ?', account);
     return { room: acc.room, apple };
   }
@@ -275,6 +279,21 @@ export class AccountStore {
     return 'ok';
   }
 
+  /** 記住訂閱的購買憑證屬於哪個帳號（續訂通知只帶憑證）。存的是雜湊。 */
+  async rememberToken(store, token, account, product) {
+    this.run(
+      'INSERT INTO purchase_tokens (store, token, account, product) VALUES (?, ?, ?, ?) ON CONFLICT (store, token) DO NOTHING',
+      store,
+      await sha256hex(token),
+      account,
+      product,
+    );
+  }
+
+  async tokenOwner(store, token) {
+    return this.row('SELECT account, product FROM purchase_tokens WHERE store = ? AND token = ?', store, await sha256hex(token));
+  }
+
   /** 商店通知退款：這筆不再計入。 */
   refundPurchase(store, tx) {
     this.run('UPDATE purchases SET refunded = 1 WHERE store = ? AND tx = ?', store, tx);
@@ -327,6 +346,14 @@ export class AccountService {
 
   refundPurchase(store, tx) {
     this.store.refundPurchase(store, tx);
+  }
+
+  rememberToken(store, token, account, product) {
+    return this.store.rememberToken(store, token, account, product);
+  }
+
+  tokenOwner(store, token) {
+    return this.store.tokenOwner(store, token);
   }
 
   signIn(provider, sub, email) {

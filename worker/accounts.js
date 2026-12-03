@@ -76,6 +76,12 @@ export class Accounts extends DurableObject {
   refundPurchase(store, tx) {
     return this.svc.refundPurchase(store, tx);
   }
+  rememberToken(store, token, account, product) {
+    return this.svc.rememberToken(store, token, account, product);
+  }
+  tokenOwner(store, token) {
+    return this.svc.tokenOwner(store, token);
+  }
   limited(key, limit, windowMs) {
     return this.svc.limited(key, limit, windowMs);
   }

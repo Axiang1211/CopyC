@@ -588,19 +588,87 @@ function renderMember() {
       return c;
     }),
   );
-  // 購買：接上 Google Play 帳單系統之前先停用
-  const buy = (cents, monthly) => {
-    const b = textEl('button', monthly ? T['member.perMonth'](usd(cents)) : usd(cents), 'press btn ghost');
+  renderBuy(signed);
+}
+
+/* Google Play 的商品：一次性 US$0.99～4.99、每月 US$0.99～2.99（價格顯示當地幣別） */
+const ONCE = [[99, 'top.dreamsworld.copyc.tip.1'], [199, 'top.dreamsworld.copyc.tip.2'], [299, 'top.dreamsworld.copyc.tip.3'], [499, 'top.dreamsworld.copyc.tip.4']];
+const MONTHLY = [[99, 'top.dreamsworld.copyc.monthly.1'], [199, 'top.dreamsworld.copyc.monthly.2'], [299, 'top.dreamsworld.copyc.monthly.3']];
+/** null：還在查；[]：這台不能用 Google Play 付款 */
+let products = null;
+let buying = false;
+
+function renderBuy(signed) {
+  const prices = new Map((products ?? []).map((p) => [p.id, p.price]));
+  const buy = ([cents, id], monthly) => {
+    const price = prices.get(id) || usd(cents);
+    const b = textEl('button', monthly ? T['member.perMonth'](price) : price, 'press btn ghost');
     b.type = 'button';
-    b.disabled = true;
+    b.disabled = !signed || buying || !prices.has(id);
+    b.addEventListener('click', () => buyProduct(id));
     return b;
   };
-  $('#buy-once').replaceChildren(...[99, 199, 299, 499].map((c) => buy(c, false)));
-  $('#buy-monthly').replaceChildren(...[99, 199, 299].map((c) => buy(c, true)));
+  $('#buy-once').replaceChildren(...ONCE.map((p) => buy(p, false)));
+  $('#buy-monthly').replaceChildren(...MONTHLY.map((p) => buy(p, true)));
+  $('#member-note').textContent = products && products.length === 0 ? T['member.storeUnavailable'] : T['member.playNote'];
+}
+
+const STORE_ERR = {
+  pending: 'member.pending',
+  owned: 'member.owned',
+  otherAccount: 'member.otherAccount',
+  storeUnavailable: 'member.storeUnavailable',
+};
+const storeErrText = (e) => (STORE_ERR[e] ? T[STORE_ERR[e]] : errText(e));
+
+async function loadProducts() {
+  try {
+    products = await invoke('store_products');
+  } catch {
+    products = [];
+  }
+  if (!$('#panel-member').hidden) renderBuy(Boolean(status?.signedIn));
+}
+
+async function buyProduct(id) {
+  if (buying) return;
+  buying = true;
+  renderBuy(true);
+  try {
+    await invoke('store_buy', { product: id });
+    toast(T['member.thanks']);
+  } catch (e) {
+    if (e !== 'cancelled') toast(storeErrText(e));
+  } finally {
+    buying = false;
+    await refresh();
+    renderMember();
+  }
+}
+
+/** 補交已付款、還沒記上的購買（付款後 App 被關掉、超商付款完成等）。 */
+let restoring = false;
+async function restorePurchases() {
+  if (restoring || !status?.signedIn) return;
+  restoring = true;
+  try {
+    const n = await invoke('store_restore');
+    if (n > 0) {
+      toast(T['member.restored'](n));
+      await refresh();
+      if (!$('#panel-member').hidden) renderMember();
+    }
+  } catch {
+    // 下次打開會員中心再試
+  } finally {
+    restoring = false;
+  }
 }
 
 function openMember() {
   renderMember();
+  if (products === null || products.length === 0) loadProducts();
+  restorePurchases();
   $('#panel-settings').hidden = true;
   $('#panel-member').hidden = false;
   $('#page-title').textContent = T['member.title'];
@@ -1148,12 +1216,12 @@ document.addEventListener('visibilitychange', () => {
   }
   takePending();
   invoke('resume').catch(() => {});
-  refresh().then(autoSend);
+  refresh().then(autoSend).then(restorePurchases);
   askPendingReport();
 });
 
 renderRecent();
 takePending();
 invoke('resume').catch(() => {});
-refresh().then(autoSend);
+refresh().then(autoSend).then(restorePurchases);
 setTimeout(askPendingReport, 1200);

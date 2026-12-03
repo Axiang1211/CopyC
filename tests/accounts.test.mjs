@@ -335,3 +335,111 @@ test('api: not configured without the session secret', async () => {
   const env = { ...fakeEnv(), SESSION_SECRET: '' };
   assert.equal((await call(env, 'POST', '/api/auth/exchange', { body: { code: 'x', device: DEV_A } })).status, 503);
 });
+
+/* ---------------- Google Play 購買（用假的 Google 回應） ---------------- */
+
+import { playNotification } from '../worker/auth.js';
+import { parseNotification, resetTokenCache } from '../worker/google-play.js';
+
+async function fakeServiceAccount() {
+  const { privateKey } = await crypto.subtle.generateKey(
+    { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
+    true,
+    ['sign', 'verify'],
+  );
+  const pkcs8 = Buffer.from(await crypto.subtle.exportKey('pkcs8', privateKey)).toString('base64');
+  return JSON.stringify({ client_email: 'play@copyc.iam.gserviceaccount.com', private_key: `-----BEGIN PRIVATE KEY-----\n${pkcs8}\n-----END PRIVATE KEY-----\n` });
+}
+
+/** 假的 Google：記錄呼叫，依網址回應。 */
+function fakeGoogle(state) {
+  const calls = [];
+  const fetchImpl = async (url, init = {}) => {
+    const u = String(url);
+    calls.push(`${init.method ?? 'GET'} ${u.replace('https://androidpublisher.googleapis.com/androidpublisher/v3/applications/top.dreamsworld.copyc/', '')}`);
+    const ok = (data) => new Response(data === undefined ? '' : JSON.stringify(data), { status: 200 });
+    if (u === 'https://oauth2.googleapis.com/token') return ok({ access_token: 'ya29.test', expires_in: 3600 });
+    if (u.includes(':consume') || u.includes(':acknowledge')) return ok();
+    if (u.includes('/purchases/products/')) return state.product ? ok(state.product) : new Response('{}', { status: 404 });
+    if (u.includes('/purchases/subscriptionsv2/')) return state.sub ? ok(state.sub) : new Response('{}', { status: 404 });
+    return new Response('{}', { status: 500 });
+  };
+  return { calls, fetchImpl };
+}
+
+test('Google Play: one-time support and monthly support raise the level; renewals add up, refunds come off', async (t) => {
+  const env = { ...fakeEnv(), GOOGLE_PLAY_SERVICE_ACCOUNT: await fakeServiceAccount() };
+  const { id } = env.svc.signIn('google', 'g-buyer', 'me@gmail.com');
+  const code = await env.svc.newCode(id);
+  const token = (await call(env, 'POST', '/api/auth/exchange', { body: { code, device: DEV_A } })).data.access;
+  const state = {};
+  const google = fakeGoogle(state);
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = google.fetchImpl;
+  t.after(() => {
+    globalThis.fetch = realFetch;
+  });
+  resetTokenCache();
+
+  // 一次性：US$4.99
+  state.product = { purchaseState: 0, orderId: 'GPA.1111-0000', obfuscatedExternalAccountId: id, consumptionState: 0, purchaseTimeMillis: '1800000000000' };
+  let r = await call(env, 'POST', '/api/account/purchase', { token, body: { store: 'google', productId: 'top.dreamsworld.copyc.tip.4', token: 'tok-once' } });
+  assert.equal(r.status, 200);
+  assert.deepEqual([r.data.account.tier, r.data.account.spentCents], ['plus', 499]);
+  assert.ok(google.calls.some((c) => c.startsWith('POST purchases/products/top.dreamsworld.copyc.tip.4/tokens/tok-once:consume')));
+  // 同一筆再送一次：不重複計算
+  r = await call(env, 'POST', '/api/account/purchase', { token, body: { store: 'google', productId: 'top.dreamsworld.copyc.tip.4', token: 'tok-once' } });
+  assert.equal(r.data.account.spentCents, 499);
+
+  // 別人的購買（帳號 ID 不同）：拒絕
+  state.product = { purchaseState: 0, orderId: 'GPA.2222-0000', obfuscatedExternalAccountId: 'a-someone-else', consumptionState: 0 };
+  r = await call(env, 'POST', '/api/account/purchase', { token, body: { store: 'google', productId: 'top.dreamsworld.copyc.tip.1', token: 'tok-other' } });
+  assert.equal(r.data.error, 'other_account');
+
+  // 還沒付款（例如便利商店付款等待中）：不計入
+  state.product = { purchaseState: 2, orderId: 'GPA.3333-0000', obfuscatedExternalAccountId: id };
+  r = await call(env, 'POST', '/api/account/purchase', { token, body: { store: 'google', productId: 'top.dreamsworld.copyc.tip.1', token: 'tok-pending' } });
+  assert.equal(r.data.error, 'pending');
+
+  // 每月 US$2.99：第一期
+  state.sub = {
+    subscriptionState: 'SUBSCRIPTION_STATE_ACTIVE',
+    latestOrderId: 'GPA.4444-0000',
+    acknowledgementState: 'ACKNOWLEDGEMENT_STATE_PENDING',
+    externalAccountIdentifiers: { obfuscatedExternalAccountId: id },
+    lineItems: [{ productId: 'top.dreamsworld.copyc.monthly.3' }],
+    startTime: '2027-01-01T00:00:00Z',
+  };
+  r = await call(env, 'POST', '/api/account/purchase', { token, body: { store: 'google', productId: 'top.dreamsworld.copyc.monthly.3', token: 'tok-sub' } });
+  assert.deepEqual([r.data.account.tier, r.data.account.spentCents], ['plus', 798]);
+  assert.ok(google.calls.some((c) => c.includes('purchases/subscriptions/top.dreamsworld.copyc.monthly.3/tokens/tok-sub:acknowledge')));
+
+  // 續訂兩次（Google 的即時通知）
+  const notify = (payload) =>
+    playNotification(
+      new Request('https://x/api/store/google', { method: 'POST', body: JSON.stringify({ message: { data: Buffer.from(JSON.stringify(payload)).toString('base64') } }) }),
+      env,
+    );
+  for (const order of ['GPA.4444-0000..0', 'GPA.4444-0000..1']) {
+    state.sub = { ...state.sub, latestOrderId: order, acknowledgementState: 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED' };
+    assert.equal((await notify({ packageName: 'top.dreamsworld.copyc', subscriptionNotification: { notificationType: 2, purchaseToken: 'tok-sub' } })).status, 200);
+  }
+  assert.equal(env.svc.view(id).spent, 499 + 3 * 299);
+  assert.equal(tierOf(env.svc.view(id).spent), 'pro');
+
+  // 退款一期
+  await notify({ packageName: 'top.dreamsworld.copyc', voidedPurchaseNotification: { purchaseToken: 'tok-sub', orderId: 'GPA.4444-0000..1' } });
+  assert.equal(env.svc.view(id).spent, 499 + 2 * 299);
+});
+
+test('Google Play notifications are parsed, and purchases are off until the service account is set', async () => {
+  const data = (o) => ({ message: { data: Buffer.from(JSON.stringify(o)).toString('base64') } });
+  assert.deepEqual(parseNotification(data({ packageName: 'top.dreamsworld.copyc', testNotification: { version: '1.0' } })), { kind: 'test' });
+  assert.equal(parseNotification(data({ packageName: 'com.other' , subscriptionNotification: {} })).kind, 'other');
+  assert.equal(parseNotification({ message: { data: '!!!' } }).kind, 'bad');
+  const env = fakeEnv();
+  const { id } = env.svc.signIn('google', 'g2', '');
+  const token = (await call(env, 'POST', '/api/auth/exchange', { body: { code: await env.svc.newCode(id), device: DEV_A } })).data.access;
+  const r = await call(env, 'POST', '/api/account/purchase', { token, body: { store: 'google', productId: 'top.dreamsworld.copyc.tip.1', token: 'x' } });
+  assert.equal(r.status, 503);
+});

@@ -14,6 +14,8 @@
 //   POST /api/account/unlink       解除綁定（至少要留一個）
 //   POST /api/account/key          記錄金鑰指紋
 //   GET/POST /api/account/key-requests[/<id>]  新裝置請求金鑰、已登入的裝置核准
+//   POST /api/account/purchase     App 買完後送來購買憑證：向商店確認後記錄，回傳新的會員等級
+//   POST /api/store/google         Google Play 的即時通知（續訂、退款），由 Google Pub/Sub 推送
 //   DELETE /api/account            刪除帳號
 //
 // 需要的設定（Cloudflare 主控台）：SESSION_SECRET（祕密，隨機長字串）；Apple 登入另外要
@@ -23,6 +25,7 @@ import {
   ACCESS_TTL_S,
   DEVICE,
   KEY_ID,
+  PRODUCTS,
   PROVIDERS,
   STATE_TTL_S,
   TICKET_TTL_S,
@@ -39,6 +42,7 @@ import {
 } from './account-core.js';
 import { AUTHORIZE_URL, appleConfig, appleKeys, exchangeCode, revoke, verifyAppleToken } from './apple.js';
 import { googleKeys, idTokenInfo } from './google-jwt.js';
+import { acknowledgeSubscription, accessToken as playToken, consume, parseNotification, serviceAccount, verifyProduct, verifySubscription } from './google-play.js';
 import { accessTokenInfo, isJwt } from './google-access.js';
 
 const HOUR = 3_600_000;
@@ -210,6 +214,13 @@ export async function accountApi(request, env, path) {
     const next = await db.view(me.a);
     return json({ account: accountView(next.acc, next.identities, next.spent) });
   }
+  if (action === '/purchase') {
+    if (await db.limited(`rl:buy:${me.a}`, 60, HOUR)) return json({ error: 'rate' }, 429);
+    const result = await recordStorePurchase(env, db, me.a, body);
+    if (!result.ok) return json({ error: result.error }, result.status ?? 409);
+    const next = await db.view(me.a);
+    return json({ account: accountView(next.acc, next.identities, next.spent) });
+  }
   if (action === '/link-ticket') {
     return json({ ticket: await signToken(env.SESSION_SECRET, { k: 'lk', a: me.a }, TICKET_TTL_S) });
   }
@@ -347,4 +358,84 @@ export async function appleWeb(request, env, path) {
     return back({ code: await db.newCode(account) });
   }
   return new Response('Not found', { status: 404 });
+}
+
+/* ---------------- 商店購買 ---------------- */
+
+const isSubscription = (product) => product.includes('.monthly.');
+
+/**
+ * App 送來的購買憑證：向商店確認、記錄、消耗／確認收到。回傳 { ok } 或 { ok: false, error, status }。
+ * 目前支援 Google Play；Apple、Microsoft Store 之後加。
+ */
+async function recordStorePurchase(env, db, account, body) {
+  const store = String(body.store ?? '');
+  const product = String(body.productId ?? '');
+  const token = String(body.token ?? '');
+  if (store !== 'google') return { ok: false, error: 'bad_store', status: 400 };
+  if (!PRODUCTS[product] || !token || token.length > 4096) return { ok: false, error: 'bad_purchase', status: 400 };
+  const sa = serviceAccount(env);
+  if (!sa) return { ok: false, error: 'not_configured', status: 503 };
+  let access;
+  try {
+    access = await playToken(sa);
+  } catch {
+    return { ok: false, error: 'upstream', status: 502 };
+  }
+  try {
+    if (isSubscription(product)) {
+      const v = await verifySubscription(access, token);
+      if (!v.ok) return { ok: false, error: v.error };
+      if (v.productId !== product) return { ok: false, error: 'bad_purchase', status: 400 };
+      // 購買時 App 會把 CopyC 帳號 ID 交給 Google；不一樣就是別人的購買
+      if (v.account && v.account !== account) return { ok: false, error: 'other_account' };
+      const owner = await db.tokenOwner('google', token);
+      if (owner && owner.account !== account) return { ok: false, error: 'other_account' };
+      const r = await db.recordPurchase(account, { store: 'google', tx: v.orderId, product, at: v.at });
+      if (r === 'other_account') return { ok: false, error: 'other_account' };
+      await db.rememberToken('google', token, account, product);
+      if (!v.acknowledged) await acknowledgeSubscription(access, product, token);
+      return { ok: true };
+    }
+    const v = await verifyProduct(access, product, token);
+    if (!v.ok) return { ok: false, error: v.error };
+    if (v.account && v.account !== account) return { ok: false, error: 'other_account' };
+    const tx = v.orderId || `token:${(await sha256hex(token)).slice(0, 32)}`;
+    const r = await db.recordPurchase(account, { store: 'google', tx, product, at: v.at });
+    if (r === 'other_account') return { ok: false, error: 'other_account' };
+    if (!v.consumed) await consume(access, product, token);
+    return { ok: true };
+  } catch {
+    return { ok: false, error: 'upstream', status: 502 };
+  }
+}
+
+/** Google Play 的即時通知：續訂記一筆新的、退款扣掉。回 2xx 就不會重送；暫時失敗回 500 讓 Google 稍後重送。 */
+export async function playNotification(request, env) {
+  if (request.method !== 'POST') return json({ error: 'method' }, 405);
+  if (!env.ACCOUNTS) return json({ error: 'not_configured' }, 503);
+  // 推送網址帶 ?secret=…（Cloudflare 的 PLAY_RTDN_SECRET）；沒設定就不檢查（內容一律再向 Google 查一次為準）
+  if (env.PLAY_RTDN_SECRET && new URL(request.url).searchParams.get('secret') !== env.PLAY_RTDN_SECRET) return json({ error: 'forbidden' }, 403);
+  const body = await readJson(request);
+  const n = parseNotification(body);
+  const db = accounts(env);
+  if (n.kind === 'voided') {
+    if (n.orderId) await db.refundPurchase('google', n.orderId);
+    return json({ ok: true });
+  }
+  if (n.kind !== 'subscription' || !n.token) return json({ ok: true });
+  const owner = await db.tokenOwner('google', n.token);
+  const sa = serviceAccount(env);
+  if (!owner || !sa) return json({ ok: true });
+  try {
+    const access = await playToken(sa);
+    const v = await verifySubscription(access, n.token);
+    if (v.ok && (!v.account || v.account === owner.account)) {
+      await db.recordPurchase(owner.account, { store: 'google', tx: v.orderId, product: v.productId, at: Date.now() });
+      if (!v.acknowledged) await acknowledgeSubscription(access, v.productId, n.token);
+    }
+  } catch {
+    return json({ error: 'upstream' }, 500);
+  }
+  return json({ ok: true });
 }

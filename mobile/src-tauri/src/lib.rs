@@ -10,6 +10,7 @@ mod files;
 mod history;
 mod lan;
 mod member;
+mod store;
 
 use cloud::{ClipEvent, Cloud, CloudError, Prefs, Status};
 use serde::Serialize;
@@ -47,6 +48,24 @@ async fn unlink(app: tauri::AppHandle, provider: String) -> Result<(), CloudErro
         return Ok(());
     }
     app.state::<Cloud>().unlink(&provider).await
+}
+
+/// 會員中心：Google Play 上的商品與當地價格。
+#[tauri::command]
+async fn store_products(app: tauri::AppHandle) -> Result<Vec<store::Product>, store::StoreError> {
+    store::products(&app).await
+}
+
+/// 購買（一次性或每月支持），完成後更新會員等級。
+#[tauri::command]
+async fn store_buy(app: tauri::AppHandle, product: String) -> Result<(), store::StoreError> {
+    store::buy(&app, &product).await
+}
+
+/// 補交已付款、還沒記上的購買。
+#[tauri::command]
+async fn store_restore(app: tauri::AppHandle) -> Result<usize, store::StoreError> {
+    store::restore(&app).await
 }
 
 #[tauri::command]
@@ -205,6 +224,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(auth::plugin())
+        .plugin(store::plugin())
         .invoke_handler(tauri::generate_handler![
             status,
             sign_in,
@@ -213,6 +233,9 @@ pub fn run() {
             apple_finish,
             unlink,
             delete_account,
+            store_products,
+            store_buy,
+            store_restore,
             key_answer,
             key_reset,
             key_retry,
