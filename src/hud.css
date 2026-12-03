@@ -10,13 +10,23 @@
 /* 色票與版面變數掛在元件上，偏好設定頁的預覽也能直接沿用 */
 .hud,
 .dot {
-  --surface: rgba(24, 24, 27, var(--alpha));
-  --tray: rgba(38, 38, 42, calc(var(--alpha) + 0.02));
+  /* 配色（經典）；其他主題由 shared/themes.js 在元素上覆寫這些變數 */
+  --surface-rgb: 24, 24, 27;
+  --tray-rgb: 38, 38, 42;
+  --surface: rgba(var(--surface-rgb), var(--alpha));
+  --tray: rgba(var(--tray-rgb), calc(var(--alpha) + 0.02));
   --line: rgba(255, 255, 255, 0.08);
+  --highlight: rgba(255, 255, 255, 0.06);
   --text: #fafafa;
   --text-2: #a1a1aa;
   --text-3: #8e8e93;
+  --strong: #fff;
+  --quote: #f4f4f5;
+  --tile: #2c2c31;
+  --tray-text: #e4e4e7;
+  --peer-bg: rgba(255, 255, 255, 0.06);
   --brand: #10b981;
+  --brand-rgb: 16, 185, 129;
   --brand-ink: #6ee7b7;
   --sky: #8cc0f5;
   --coral: #f2a093;
@@ -121,7 +131,7 @@ body[data-v="bottom"] .stage {
   background: var(--surface);
   box-shadow:
     inset 0 0 0 1px var(--line),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    inset 0 1px 0 var(--highlight),
     0 6px 18px rgba(0, 0, 0, 0.24),
     0 1px 3px rgba(0, 0, 0, 0.2);
 }
@@ -175,11 +185,11 @@ body[data-v="bottom"] .stage {
   font-variant-numeric: tabular-nums;
 }
 .strong {
-  color: #fff;
+  color: var(--strong);
 }
 .quote {
   font-weight: 500;
-  color: #f4f4f5;
+  color: var(--quote);
 }
 .mono {
   font-family: "SF Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
@@ -206,7 +216,7 @@ body[data-v="bottom"] .stage {
   margin-left: 8px;
   padding: 1px 8px;
   border-radius: 999px;
-  background: rgba(16, 185, 129, 0.18);
+  background: rgba(var(--brand-rgb), 0.18);
   color: var(--brand-ink);
   font-size: 12px;
   line-height: 18px;
@@ -267,7 +277,7 @@ body[data-v="bottom"] .stage {
 .lead-thumb,
 .lead-file {
   border-radius: 8px;
-  background: #2c2c31;
+  background: var(--tile);
   color: var(--text-2);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
 }
@@ -373,7 +383,7 @@ body[data-v="bottom"] .tray {
   /* 讓文字欄與主列文字站在同一條垂直線上 */
   padding-left: calc(var(--text-rail) - var(--tray-inset) - 30px);
   font-size: 12.5px;
-  color: #e4e4e7;
+  color: var(--tray-text);
   opacity: 0;
   transform: translateY(-4px);
   transition:
@@ -596,7 +606,7 @@ body[data-v="bottom"] .hud.is-out {
   margin: 4px;
   border-radius: 50%;
   background: var(--brand);
-  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.35);
+  box-shadow: 0 0 0 2px rgba(var(--brand-rgb), 0.35);
   opacity: 0;
 }
 body.is-minimal .hud {
@@ -697,8 +707,8 @@ body.is-minimal .dot {
   padding: 0 10px;
   border: 0;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.06);
-  color: #fafafa;
+  background: var(--peer-bg);
+  color: var(--text);
   font: inherit;
   font-size: 13px;
   font-weight: 600;
@@ -707,13 +717,13 @@ body.is-minimal .dot {
   pointer-events: auto;
 }
 .tray-list .peer:hover {
-  background: rgba(16, 185, 129, 0.25);
+  background: rgba(var(--brand-rgb), 0.25);
 }
 .tray-list .peer small {
   flex: none;
   font-size: 11px;
   font-weight: 600;
-  color: #a1a1aa;
+  color: var(--text-2);
 }
 
 /* ---------- Mac 的靈動島 / 瀏海：通知框從鏡頭區長出來 ----------

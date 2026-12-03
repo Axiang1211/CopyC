@@ -15,12 +15,12 @@ const samples = {
   'ob.step': [2, 6], 'ob.tryLead': ['Ctrl+C'], 'ob.syncDone': ['a@b.com'], 'sync.device': ['MY-PC'],
   'sync.lastSync': ['2 min ago'], 'sync.lanPeers': [2], 'hud.via': ['MY-PC'], 'history.from': ['MY-PC'],
   'transfer.toPeer': ['MY-MAC'], 'sync.blePeers': [2], 'sync.bleError': ['connect: timeout'], 'report.errorLead': ['藍牙連線失敗'], 'transfer.fromPeer': ['MY-MAC'], 'transfer.etaSec': [12], 'transfer.etaMin': [3],
-  'hud.sending': ['MY-MAC'], 'hud.incoming': ['MY-MAC'], 'transfer.hoursLeft': [5], 'transfer.minsLeft': [20], 'about.device': ['MacBook Pro (Mac17,2)'], 'sync.approveTitle': ['Pixel 9'], 'sync.approveDesc': ['222755'],
+  'hud.sending': ['MY-MAC'], 'hud.incoming': ['MY-MAC'], 'transfer.hoursLeft': [5], 'transfer.minsLeft': [20], 'about.device': ['MacBook Pro (Mac17,2)'], 'sync.approveTitle': ['Pixel 9'], 'display.themeLocked': ['Plus'], 'member.spent': ['US$2.97'], 'member.next': ['US$7.04', 'Pro'], 'member.perMonth': ['US$0.99'], 'sync.approveDesc': ['222755'],
 };
 
 test('all eight dictionaries have complete, nonempty and renderable keys', () => {
   const keys = Object.keys(DICTS.en).sort();
-  assert.equal(keys.length, 431);
+  assert.equal(keys.length, 470);
   for (const [lang, dict] of Object.entries(DICTS)) {
     setLang(lang);
     assert.deepEqual(Object.keys(dict).sort(), keys, lang);

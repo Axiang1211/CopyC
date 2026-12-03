@@ -120,6 +120,17 @@ struct ShowEvent<'a> {
     lang: crate::i18n::Lang,
     action: Option<&'a Action>,
     island: Option<Island>,
+    /// 配色（設定裡的選擇）與會員等級；通知框依等級決定實際能用的配色
+    theme: HudTheme,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct HudTheme {
+    theme: String,
+    surface: String,
+    accent: String,
+    tier: String,
 }
 
 #[derive(Serialize, Clone)]
@@ -360,6 +371,12 @@ fn present(app: &AppHandle, clip: &Clip, count: u32, settings: &Settings, minima
             lang: crate::i18n::resolve(settings.language),
             action: action.as_ref(),
             island,
+            theme: HudTheme {
+                theme: settings.hud_theme.clone(),
+                surface: settings.hud_surface.clone(),
+                accent: settings.hud_accent.clone(),
+                tier: app.state::<crate::cloud::Cloud>().tier(),
+            },
         },
     );
 

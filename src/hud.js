@@ -1,4 +1,5 @@
 // 通知框前端：接收 hud:show / hud:hover，負責動畫、計時與回報內容區塊位置。
+import { applyTheme, resolveTheme } from './shared/themes.js';
 import { buildLead, compose, fill, summary, timeAgo } from './shared/compose.js';
 import { applyI18n, locale, setLang, setOverrides, t } from './shared/i18n.js';
 
@@ -170,6 +171,11 @@ function show(ev) {
     document.documentElement.style.setProperty('--island-h', `${ev.island.height}px`);
   }
   document.documentElement.style.setProperty('--alpha', String(ev.opacity));
+  // 配色：依會員等級決定能用哪一款；靈動島一律黑底（和鏡頭區融成一塊），只換強調色
+  let theme = resolveTheme(ev.theme, ev.theme?.tier ?? 'free');
+  if (ev.variant === 'island') theme = { ...theme, surface: '#000000', tray: '#0b0b0c', light: false };
+  applyTheme(hud, theme);
+  applyTheme(dot, theme);
 
   const key = JSON.stringify(ev.payload);
   const wasShown = shown && !hud.classList.contains('is-out');

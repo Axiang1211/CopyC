@@ -119,6 +119,11 @@ pub struct Settings {
     pub transfer_clipboard: bool,
     /// 經由 Google Drive 跨網路傳送的單一檔案上限（MB）：預設 100 MB，最大 200 GB。
     pub transfer_remote_mb: u64,
+    /// 通知框配色（見 src/shared/themes.js）；會員等級不夠時顯示經典配色
+    pub hud_theme: String,
+    /// 自訂配色（hud_theme 為 custom 時）：底色與強調色，#rrggbb
+    pub hud_surface: String,
+    pub hud_accent: String,
 }
 
 /// 「最多保留筆數」可選的值。
@@ -165,6 +170,9 @@ impl Default for Settings {
             transfer_dir: String::new(),
             transfer_clipboard: true,
             transfer_remote_mb: 100,
+            hud_theme: "default".into(),
+            hud_surface: String::new(),
+            hud_accent: String::new(),
         }
     }
 }
@@ -191,6 +199,16 @@ impl Settings {
         }
         if !crate::cloud::REMOTE_LIMITS_MB.contains(&self.transfer_remote_mb) {
             self.transfer_remote_mb = 100;
+        }
+        if self.hud_theme.is_empty() || self.hud_theme.len() > 16 || !self.hud_theme.bytes().all(|b| b.is_ascii_lowercase()) {
+            self.hud_theme = "default".into();
+        }
+        let hex = |c: &str| c.len() == 7 && c.starts_with('#') && c[1..].bytes().all(|b| b.is_ascii_hexdigit());
+        if !hex(&self.hud_surface) {
+            self.hud_surface.clear();
+        }
+        if !hex(&self.hud_accent) {
+            self.hud_accent.clear();
         }
         self
     }

@@ -98,6 +98,7 @@ function row(clip, meta) {
 const TABS = ['recent', 'files', 'history', 'settings'];
 function selectTab(name) {
   $('#page-title').textContent = T[`tab.${name}`];
+  $('#panel-member').hidden = true;
   for (const t of TABS) {
     $(`#tab-${t}`).setAttribute('aria-selected', String(t === name));
     $(`#panel-${t}`).hidden = t !== name;
@@ -463,6 +464,7 @@ async function run(cmd, args) {
 
 function renderAccount() {
   const signed = Boolean(status?.signedIn);
+  renderMember();
   // 登入完成（例如從 Apple 的網頁跳回來）：收起登入方式的選單
   const sheet = $('#signin-sheet');
   if (signed && !sheet.hidden) {
@@ -477,7 +479,7 @@ function renderAccount() {
       ...['google', 'apple'].map((provider) => {
         const id = ids.find((i) => i.provider === provider);
         const row = document.createElement('div');
-        row.className = `id-row${id ? '' : ' empty'}`;
+        row.className = `id-row${id ? '' : ' is-unlinked'}`;
         row.append(textEl('b', PROVIDERS[provider]), textEl('span', id ? id.email ?? '' : ''));
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -547,6 +549,65 @@ function renderAccount() {
   }
   $('#key-alerts').replaceChildren(...alerts);
 }
+
+/* ---------------- 會員中心（第二層頁面） ---------------- */
+
+const TIER_NAME = { free: 'Free', plus: 'Plus', pro: 'Pro', max: 'Max' };
+const TIERS = [
+  ['free', 0, ['member.perk.all']],
+  ['plus', 200, ['member.perk.all', 'member.perk.badge', 'member.perk.themes']],
+  ['pro', 1000, ['member.perk.all', 'member.perk.badge', 'member.perk.themesAll', 'member.perk.custom']],
+  ['max', 5000, ['member.perk.all', 'member.perk.badge', 'member.perk.themesAll', 'member.perk.custom']],
+];
+const usd = (cents) => new Intl.NumberFormat(LOCALE, { style: 'currency', currency: 'USD' }).format(cents / 100);
+
+function renderMember() {
+  const signed = Boolean(status?.signedIn);
+  const tier = signed ? status.tier ?? 'free' : 'free';
+  const spent = signed ? status.spentCents ?? 0 : 0;
+  for (const id of ['#member-card-badge', '#member-badge']) {
+    $(id).dataset.tier = tier;
+    $(id).textContent = TIER_NAME[tier];
+  }
+  $('#member-card-desc').textContent = signed ? T['member.spent'](usd(spent)) : T['member.signInShort'];
+  $('#member-spent').textContent = T['member.spent'](usd(spent));
+  const next = TIERS.find(([, min]) => spent <= min && min > 0);
+  $('#member-next').textContent = next ? T['member.next'](usd(next[1] + 1 - spent), TIER_NAME[next[0]]) : T['member.maxed'];
+  const prev = [...TIERS].reverse().find(([, min]) => spent > min)?.[1] ?? 0;
+  $('#member-bar').style.width = next ? `${Math.min(100, ((spent - prev) / (next[1] + 1 - prev)) * 100)}%` : '100%';
+  $('#member-signin').hidden = signed;
+  $('#tier-list').replaceChildren(
+    ...TIERS.map(([id, min, perks]) => {
+      const c = document.createElement('section');
+      c.className = `card${id === tier ? ' is-current' : ''}`;
+      const badge = textEl('span', TIER_NAME[id], 'tier-badge');
+      badge.dataset.tier = id;
+      const ul = document.createElement('ul');
+      for (const k of perks) ul.append(textEl('li', T[k]));
+      c.append(badge, textEl('p', T[min ? `member.req.${id}` : 'member.req.free']), ul);
+      return c;
+    }),
+  );
+  // 購買：接上 Google Play 帳單系統之前先停用
+  const buy = (cents, monthly) => {
+    const b = textEl('button', monthly ? T['member.perMonth'](usd(cents)) : usd(cents), 'press btn ghost');
+    b.type = 'button';
+    b.disabled = true;
+    return b;
+  };
+  $('#buy-once').replaceChildren(...[99, 199, 299, 499].map((c) => buy(c, false)));
+  $('#buy-monthly').replaceChildren(...[99, 199, 299].map((c) => buy(c, true)));
+}
+
+function openMember() {
+  renderMember();
+  $('#panel-settings').hidden = true;
+  $('#panel-member').hidden = false;
+  $('#page-title').textContent = T['member.title'];
+  scrollTo(0, 0);
+}
+$('#member-card').addEventListener('click', openMember);
+$('#member-back').addEventListener('click', () => selectTab('settings'));
 
 /** 用 Apple 登入（已經登入時是綁定 Apple）：在瀏覽器登入，完成後跳回 copyc://auth。 */
 async function signInApple() {

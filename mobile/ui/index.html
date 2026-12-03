@@ -105,6 +105,12 @@
 
       <!-- 設定 -->
       <div id="panel-settings" role="tabpanel" hidden>
+        <!-- 會員卡片：點進去是會員中心 -->
+        <button class="card member-card press" id="member-card" type="button">
+          <span class="tier-badge" id="member-card-badge" data-tier="free">Free</span>
+          <span class="member-text"><h3 data-i18n="member.title"></h3><p id="member-card-desc"></p></span>
+          <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+        </button>
         <div class="card account-card" id="account-card" hidden>
           <h3 data-i18n="acct.title"></h3>
           <p data-i18n="acct.idsDesc"></p>
@@ -162,6 +168,30 @@
         <button class="press btn ghost small" id="sign-out" type="button" data-i18n="in.signOut"></button>
         <button class="press btn ghost small danger" id="delete-account" type="button" data-i18n="acct.delete" hidden></button>
         <p class="hint center" id="delete-account-desc" data-i18n="acct.deleteDesc" hidden></p>
+      </div>
+
+      <!-- 會員中心（第二層頁面）：從「設定」的會員卡片進來 -->
+      <div id="panel-member" hidden>
+        <button class="back press" id="member-back" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg><span data-i18n="member.back"></span>
+        </button>
+        <section class="card member-hero">
+          <div class="member-top">
+            <span class="tier-badge big" id="member-badge" data-tier="free">Free</span>
+            <div><h3 id="member-spent"></h3><p id="member-next"></p></div>
+          </div>
+          <div class="member-progress"><i id="member-bar"></i></div>
+        </section>
+        <p class="note" id="member-signin" hidden data-i18n="member.signIn"></p>
+        <h2 class="group-title" data-i18n="member.levels"></h2>
+        <p class="hint" data-i18n="member.levelsDesc"></p>
+        <div class="tier-list" id="tier-list"></div>
+        <h2 class="group-title" data-i18n="member.once"></h2>
+        <div class="buy-grid" id="buy-once"></div>
+        <h2 class="group-title" data-i18n="member.monthly"></h2>
+        <p class="hint" data-i18n="member.monthlyDesc"></p>
+        <div class="buy-grid" id="buy-monthly"></div>
+        <p class="hint center" data-i18n="member.soon"></p>
       </div>
     </section>
   </main>

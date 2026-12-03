@@ -1,6 +1,7 @@
 // 偏好設定視窗
 import { buildLead, compose, fill, summary, timeAgo } from './shared/compose.js';
 import { applyI18n, formatNumber, getLang, locale, setLang, setOverrides, t } from './shared/i18n.js';
+import { CUSTOM_TIER, THEMES, allowed, applyTheme, resolveTheme } from './shared/themes.js';
 
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
@@ -156,6 +157,8 @@ scroller.addEventListener(
 navItems.forEach((item) =>
   item.addEventListener('click', (e) => {
     e.preventDefault();
+    // 在會員中心時按左側導航：先回到一般的頁面
+    if (!$('#member-page').hidden) closeMember();
     const target = document.getElementById(item.dataset.target);
     holdNav();
     scroller.scrollTo({ top: target.offsetTop - 70, behavior: 'smooth' });
@@ -279,6 +282,7 @@ function mockHud(payload, variant, count = 1) {
   hud.className = 'hud is-shown';
   hud.dataset.variant = variant;
   hud.style.setProperty('--alpha', String(settings?.opacity ?? 0.96));
+  applyTheme(hud, currentTheme());
   const view = compose(payload, count);
   const main = document.createElement('div');
   main.className = 'main';
@@ -894,6 +898,7 @@ resetBtn.addEventListener('click', async () => {
 
 function syncAll() {
   if (!settings) return;
+  renderThemes();
   $$('input.switch[data-setting]').forEach((el) => (el.checked = Boolean(settings[el.dataset.setting])));
 
   const status = $('#status-toggle');
@@ -1212,6 +1217,8 @@ function renderCloud() {
     btn.querySelector('span').textContent = t(cloud.busy ? 'sync.signingIn' : 'sync.signIn');
   }
   $('#sync-apple').disabled = cloud.busy;
+  renderMember();
+  renderThemes();
   $('#ob-apple').disabled = cloud.busy;
   renderAccount();
 
@@ -1848,6 +1855,7 @@ $('#tx-go-sync').addEventListener('click', () => goTo('sync'));
 
 /** 捲到某一段（系統匣的「傳送檔案…」會帶 #transfer 打開）。 */
 function goTo(id) {
+  if (!$('#member-page').hidden) closeMember();
   // 通知框的「回報…」：report-<編號>
   if (id.startsWith('report-')) return openReport(Number(id.slice(7)) || 0);
   const target = document.getElementById(id);
@@ -1935,6 +1943,154 @@ function listenDrops() {
     sendPaths(e.payload?.paths ?? []);
   });
 }
+
+/* ---------------- 通知框配色（依會員等級） ---------------- */
+
+const tierOf = () => (cloud?.signedIn ? cloud.tier ?? 'free' : 'free');
+const TIER_NAME = { free: 'Free', plus: 'Plus', pro: 'Pro', max: 'Max' };
+
+/** 設定裡選的配色，依目前的會員等級決定實際顯示的配色。 */
+function currentTheme() {
+  return resolveTheme({ theme: settings?.hudTheme, surface: settings?.hudSurface, accent: settings?.hudAccent }, tierOf());
+}
+
+function swatch(id, theme, need) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'theme-swatch';
+  b.setAttribute('role', 'radio');
+  b.setAttribute('aria-checked', String((settings?.hudTheme ?? 'default') === id));
+  const locked = !allowed(tierOf(), need);
+  b.classList.toggle('is-locked', locked);
+  const pill = document.createElement('span');
+  pill.className = 'pill';
+  pill.style.background = theme.surface;
+  const dot = document.createElement('i');
+  dot.style.background = theme.brand;
+  const bar = document.createElement('b');
+  bar.style.background = theme.light ? '#3f3f46' : '#e4e4e7';
+  pill.append(dot, bar);
+  const name = document.createElement('span');
+  name.textContent = t(`theme.${id}`);
+  b.append(pill, name);
+  if (locked) {
+    const lock = document.createElement('span');
+    lock.className = 'tier-badge lock';
+    lock.dataset.tier = need;
+    lock.textContent = TIER_NAME[need];
+    b.append(lock);
+    b.title = t('display.themeLocked', TIER_NAME[need]);
+  }
+  b.addEventListener('click', () => {
+    if (locked) return openMember();
+    set('hudTheme', id);
+  });
+  return b;
+}
+
+function renderThemes() {
+  if (!settings) return;
+  const custom = {
+    surface: settings.hudSurface || '#18181b',
+    brand: settings.hudAccent || '#10b981',
+    light: false,
+  };
+  $('#themes').replaceChildren(...THEMES.map((th) => swatch(th.id, th, th.tier)), swatch('custom', custom, CUSTOM_TIER));
+  const showCustom = settings.hudTheme === 'custom' && allowed(tierOf(), CUSTOM_TIER);
+  $('#theme-custom').hidden = !showCustom;
+  if (showCustom) {
+    $('#theme-surface').value = custom.surface;
+    $('#theme-accent').value = custom.brand;
+  }
+  // 總覽上方的預覽也換成目前的配色
+  renderHeroPreview();
+}
+
+for (const [id, key] of [['#theme-surface', 'hudSurface'], ['#theme-accent', 'hudAccent']]) {
+  $(id).addEventListener('change', (e) => set(key, e.target.value.toLowerCase()));
+}
+
+/* ---------------- 會員中心（第二層頁面） ---------------- */
+
+const TIERS = [
+  ['free', 0, ['member.perk.all']],
+  ['plus', 200, ['member.perk.all', 'member.perk.badge', 'member.perk.themes']],
+  ['pro', 1000, ['member.perk.all', 'member.perk.badge', 'member.perk.themesAll', 'member.perk.custom']],
+  ['max', 5000, ['member.perk.all', 'member.perk.badge', 'member.perk.themesAll', 'member.perk.custom']],
+];
+const ONCE = [99, 199, 299, 499];
+const MONTHLY = [99, 199, 299];
+const usd = (cents) => new Intl.NumberFormat(locale(), { style: 'currency', currency: 'USD' }).format(cents / 100);
+
+function renderMember() {
+  const tier = tierOf();
+  const spent = cloud?.signedIn ? cloud.spentCents ?? 0 : 0;
+  for (const id of ['#member-card-badge', '#member-badge']) {
+    $(id).dataset.tier = tier;
+    $(id).textContent = TIER_NAME[tier];
+  }
+  $('#member-card-desc').textContent = cloud?.signedIn ? t('member.spent', usd(spent)) : t('member.signInShort');
+  $('#member-spent').textContent = t('member.spent', usd(spent));
+  // 下一級：超過門檻才升級，所以要「多 1 美分」
+  const next = TIERS.find(([, min]) => spent <= min && min > 0);
+  $('#member-next').textContent = next ? t('member.next', usd(next[1] + 1 - spent), TIER_NAME[next[0]]) : t('member.maxed');
+  const prev = [...TIERS].reverse().find(([, min]) => spent > min)?.[1] ?? 0;
+  $('#member-bar').style.width = next ? `${Math.min(100, ((spent - prev) / (next[1] + 1 - prev)) * 100)}%` : '100%';
+  $('#member-signin').hidden = Boolean(cloud?.signedIn);
+
+  $('#tier-grid').replaceChildren(
+    ...TIERS.map(([id, min, perks]) => {
+      const card = document.createElement('div');
+      card.className = `tier-card${id === tier ? ' is-current' : ''}`;
+      const badge = document.createElement('span');
+      badge.className = 'tier-badge';
+      badge.dataset.tier = id;
+      badge.textContent = TIER_NAME[id];
+      const req = document.createElement('p');
+      req.textContent = min ? t(`member.req.${id}`) : t('member.req.free');
+      const ul = document.createElement('ul');
+      for (const key of perks) {
+        const li = document.createElement('li');
+        li.textContent = t(key);
+        ul.append(li);
+      }
+      card.append(badge, req, ul);
+      return card;
+    }),
+  );
+
+  // 購買：商店版接上 App 內購前先停用
+  const buy = (cents, monthly) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn';
+    b.textContent = monthly ? t('member.perMonth', usd(cents)) : usd(cents);
+    b.disabled = true;
+    return b;
+  };
+  $('#buy-once').replaceChildren(...ONCE.map((c) => buy(c, false)));
+  $('#buy-monthly').replaceChildren(...MONTHLY.map((c) => buy(c, true)));
+  $('#member-buy-note').textContent = t(overview?.channel === 'website' ? 'member.storeOnly' : 'member.soon');
+}
+
+let memberReturn = 0;
+function openMember() {
+  memberReturn = $('#content-scroll').scrollTop;
+  renderMember();
+  document.body.classList.add('is-subpage');
+  $('#member-page').hidden = false;
+  $('#content-scroll').scrollTo({ top: 0 });
+}
+function closeMember() {
+  document.body.classList.remove('is-subpage');
+  $('#member-page').hidden = true;
+  $('#content-scroll').scrollTo({ top: memberReturn });
+}
+$('#member-card').addEventListener('click', openMember);
+$('#member-back').addEventListener('click', closeMember);
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !$('#member-page').hidden) closeMember();
+});
 
 async function init() {
   [settings, overview] = await Promise.all([invoke('get_settings'), invoke('get_overview')]);

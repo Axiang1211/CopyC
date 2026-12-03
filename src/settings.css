@@ -2936,3 +2936,246 @@ body[data-platform="macos"] .spot-br {
   gap: 10px;
   padding: 16px 28px 24px;
 }
+
+/* ---------- 會員：卡片、會員中心（第二層頁面）、等級徽章 ---------- */
+
+.tier-badge {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  min-width: 54px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  background: var(--line-strong);
+  color: var(--text-2);
+}
+.tier-badge.big {
+  min-width: 76px;
+  height: 34px;
+  font-size: 15px;
+}
+.tier-badge[data-tier="plus"] {
+  background: linear-gradient(135deg, #34d399, #10b981);
+  color: #fff;
+}
+.tier-badge[data-tier="pro"] {
+  background: linear-gradient(135deg, #60a5fa, #6366f1);
+  color: #fff;
+}
+.tier-badge[data-tier="max"] {
+  background: linear-gradient(135deg, #f59e0b, #ec4899 55%, #8b5cf6);
+  color: #fff;
+}
+.member-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  margin-bottom: 14px;
+  padding: 16px 20px;
+  border: 0;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+.member-card .row-text {
+  flex: 1;
+  min-width: 0;
+}
+.member-chev {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: var(--text-3);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+body.is-subpage .section,
+body.is-subpage .topbar {
+  display: none;
+}
+.subpage[hidden] {
+  display: none;
+}
+.subpage {
+  padding: 18px 0 40px;
+}
+.subpage-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 16px;
+}
+.subpage-head h1 {
+  margin: 0;
+  font-size: 24px;
+}
+.subpage-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.subpage-back svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.subpage .section-title {
+  margin-top: 22px;
+}
+.section-desc {
+  margin: -4px 6px 12px;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.member-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  padding: 20px 22px;
+}
+.member-hero .row-text {
+  flex: 1;
+}
+.member-progress {
+  flex: 1 0 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--line-strong);
+  overflow: hidden;
+}
+.member-progress i {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #34d399, #6366f1 60%, #ec4899);
+  transition: width 400ms ease;
+}
+.tier-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.tier-card {
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.tier-card.is-current {
+  box-shadow: inset 0 0 0 2px var(--brand);
+}
+.tier-card p {
+  margin: 8px 0 6px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.tier-card ul {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+.buy-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.buy-grid .btn {
+  min-height: 52px;
+  font-weight: 700;
+}
+
+/* ---------- 通知框配色 ---------- */
+
+.themes {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+.theme-swatch {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line);
+  font: inherit;
+  font-size: 12px;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.theme-swatch[aria-checked="true"] {
+  box-shadow: inset 0 0 0 2px var(--brand);
+  color: var(--text);
+}
+.theme-swatch .pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 999px;
+}
+.theme-swatch .pill i {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+.theme-swatch .pill b {
+  flex: 1;
+  height: 5px;
+  border-radius: 3px;
+  opacity: 0.8;
+}
+.theme-swatch .lock {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 16px;
+}
+.theme-swatch.is-locked .pill {
+  opacity: 0.55;
+}
+.theme-custom {
+  display: flex;
+  gap: 18px;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.theme-custom[hidden] {
+  display: none;
+}
+.theme-custom label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.theme-custom input[type="color"] {
+  width: 36px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
