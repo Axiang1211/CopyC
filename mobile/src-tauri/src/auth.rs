@@ -63,6 +63,46 @@ pub async fn authorize(app: &AppHandle, interactive: bool) -> Result<String, Clo
     }
 }
 
+#[derive(Serialize)]
+#[allow(dead_code)]
+struct TokenArgs<'a> {
+    token: &'a str,
+}
+
+/// 把 token 從 Android 的快取移除（撤銷之後一定要清，不然下次授權會拿回這張失效的 token）。
+#[cfg(target_os = "android")]
+pub async fn clear_token(app: &AppHandle, token: &str) {
+    if let Some(auth) = app.try_state::<GoogleAuth<tauri::Wry>>() {
+        let _ = auth.0.run_mobile_plugin_async::<serde_json::Value>("clearToken", TokenArgs { token }).await;
+    }
+}
+
+#[cfg(not(target_os = "android"))]
+pub async fn clear_token(_app: &AppHandle, token: &str) {
+    let _ = TokenArgs { token };
+}
+
+/// 撤銷 token，並從 Android 的快取移除。
+pub async fn revoke_and_clear(app: &AppHandle, http: &reqwest::Client, token: &str) {
+    revoke(http, token).await;
+    clear_token(app, token).await;
+}
+
+/// 取得 token 並讀取帳號資訊。系統快取裡的 token 已經失效（例如之前撤銷過）時，清掉快取再要一次。
+pub async fn authorize_checked(app: &AppHandle, http: &reqwest::Client, interactive: bool) -> Result<(String, TokenInfo), CloudError> {
+    let token = authorize(app, interactive).await?;
+    match token_info(http, &token).await {
+        Ok(info) => Ok((token, info)),
+        Err(CloudError::SignedOut) => {
+            clear_token(app, &token).await;
+            let token = authorize(app, interactive).await?;
+            let info = token_info(http, &token).await?;
+            Ok((token, info))
+        }
+        Err(e) => Err(e),
+    }
+}
+
 /// 桌面上開發時沒有 Google 授權外掛。
 #[cfg(not(target_os = "android"))]
 pub async fn authorize(_app: &AppHandle, _interactive: bool) -> Result<String, CloudError> {

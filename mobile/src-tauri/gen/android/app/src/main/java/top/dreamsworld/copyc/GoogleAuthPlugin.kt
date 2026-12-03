@@ -10,10 +10,16 @@ import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
+import com.google.android.gms.auth.GoogleAuthUtil
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
+
+@InvokeArg
+class TokenArgs {
+  var token: String = ""
+}
 
 @InvokeArg
 class AuthorizeArgs {
@@ -52,6 +58,27 @@ class GoogleAuthPlugin(private val activity: Activity) : Plugin(activity) {
         }
       }
       .addOnFailureListener { e -> invoke.reject(e.message ?: "authorization failed", "failed") }
+  }
+
+  /**
+   * 把 token 從系統的快取移除（登出、撤銷之後）。不清掉的話，下次授權系統會直接給回這張已經撤銷的 token。
+   * GoogleAuthUtil.clearToken 不能在主執行緒呼叫。
+   */
+  @Command
+  fun clearToken(invoke: Invoke) {
+    val args = invoke.parseArgs(TokenArgs::class.java)
+    if (args.token.isEmpty()) {
+      invoke.resolve()
+      return
+    }
+    Thread {
+      try {
+        GoogleAuthUtil.clearToken(activity.applicationContext, args.token)
+      } catch (_: Exception) {
+        // 已經不在快取裡也沒關係
+      }
+      invoke.resolve()
+    }.start()
   }
 
   @ActivityCallback

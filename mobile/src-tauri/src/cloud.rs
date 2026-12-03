@@ -500,8 +500,7 @@ impl Cloud {
     }
 
     async fn sign_in_inner(&self) -> Result<(), CloudError> {
-        let token = auth::authorize(&self.app, true).await?;
-        let info = auth::token_info(&self.http, &token).await?;
+        let (token, info) = auth::authorize_checked(&self.app, &self.http, true).await?;
         // 已經用 Apple 登入（這支沒有 Google）：把 Google 綁到同一個帳號
         let linking = self.account.lock().as_ref().is_some_and(|a| a.id.is_some() && !a.google);
         if linking {
@@ -510,7 +509,7 @@ impl Cloud {
             let account_info = match linked {
                 Ok(a) => a,
                 Err(e) => {
-                    auth::revoke(&self.http, &token).await;
+                    auth::revoke_and_clear(&self.app, &self.http, &token).await;
                     return Err(e.into());
                 }
             };
@@ -553,7 +552,7 @@ impl Cloud {
 
     pub async fn sign_out(&self) {
         if let Some(s) = self.session.lock().await.take() {
-            auth::revoke(&self.http, &s.access).await;
+            auth::revoke_and_clear(&self.app, &self.http, &s.access).await;
         }
         if let Ok(refresh) = std::fs::read_to_string(self.dir.join(SESSION_FILE)) {
             account::sign_out(&self.http, refresh.trim()).await;
@@ -581,7 +580,7 @@ impl Cloud {
     /// 撤銷這支手機的 Google 授權（解除綁定 Google 時）。
     pub(crate) async fn revoke_google(&self) {
         if let Some(s) = self.session.lock().await.take() {
-            auth::revoke(&self.http, &s.access).await;
+            auth::revoke_and_clear(&self.app, &self.http, &s.access).await;
         }
     }
 
@@ -602,8 +601,7 @@ impl Cloud {
         if let Some(s) = guard.as_ref().filter(|s| s.access_exp > now_ms() + 120_000) {
             return Ok(s.access.clone());
         }
-        let token = auth::authorize(&self.app, false).await?;
-        let info = auth::token_info(&self.http, &token).await?;
+        let (token, info) = auth::authorize_checked(&self.app, &self.http, false).await?;
         *guard = Some(Session { access: token.clone(), access_exp: now_ms() + info.expires_in_secs() * 1000 });
         Ok(token)
     }
