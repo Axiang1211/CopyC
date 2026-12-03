@@ -6,15 +6,24 @@
 //! 所以改為每天問商店有沒有新版，有就顯示同一張提示卡，按「更新」請商店下載安裝，裝好後自動重新開啟。
 //!
 //! 舊的 Release 沒有 `latest.json`（或下載失敗）時，退回只查詢最新版本號，提示使用者到官網下載。
+//!
+//! Mac App Store 版（`appstore`）不檢查也不下載：App Store 規定更新只能由 App Store 提供，
+//! 更新器本身也不編進去（`updater` 功能）。
 
 use crate::{platform, remote::parse_version, state::AppState};
 use parking_lot::Mutex;
-use std::{
-    sync::atomic::{AtomicBool, Ordering},
-    time::Duration,
-};
+#[cfg(feature = "updater")]
+use std::sync::atomic::Ordering;
+use std::{sync::atomic::AtomicBool, time::Duration};
 use tauri::{AppHandle, Emitter, Manager};
+#[cfg(feature = "updater")]
 use tauri_plugin_updater::{Update, UpdaterExt};
+
+/// 下載好的更新檔（沒有更新器的版本永遠是空的）。
+#[cfg(feature = "updater")]
+type Ready = (Update, Vec<u8>);
+#[cfg(not(feature = "updater"))]
+type Ready = ();
 
 const FIRST_CHECK: Duration = Duration::from_secs(5);
 const EVERY: Duration = Duration::from_secs(24 * 60 * 60);
@@ -23,8 +32,9 @@ const LATEST_URL: &str = "https://api.github.com/repos/Axiang1211/CopyC/releases
 /// 已經下載好、等待使用者按「重新啟動並更新」的版本。
 #[derive(Default)]
 pub struct Updater {
-    ready: Mutex<Option<(Update, Vec<u8>)>>,
+    ready: Mutex<Option<Ready>>,
     /// 正在下載（每天的自動檢查與「立即檢查」不會重複下載）
+    #[cfg_attr(not(feature = "updater"), allow(dead_code))]
     downloading: AtomicBool,
 }
 
@@ -45,6 +55,9 @@ impl Updater {
 
 pub fn start(app: &AppHandle) {
     app.manage(Updater::default());
+    if cfg!(feature = "appstore") {
+        return;
+    }
     if platform::is_packaged() {
         platform::restart_after_update();
         let app = app.clone();
@@ -73,6 +86,9 @@ pub fn start(app: &AppHandle) {
 
 /// 偏好設定的「立即檢查」：不管「自動檢查更新」有沒有開，馬上問一次。
 pub async fn check_now(app: &AppHandle) -> Checked {
+    if cfg!(feature = "appstore") {
+        return Checked::Latest;
+    }
     if platform::is_packaged() {
         check_store(app).await
     } else {
@@ -80,6 +96,19 @@ pub async fn check_now(app: &AppHandle) -> Checked {
     }
 }
 
+#[cfg(not(feature = "updater"))]
+async fn check(app: &AppHandle) -> Checked {
+    match latest_version(app).await {
+        Ok(Some(version)) => {
+            found(app, &version);
+            Checked::Found(version)
+        }
+        Ok(None) => Checked::Latest,
+        Err(()) => Checked::Failed,
+    }
+}
+
+#[cfg(feature = "updater")]
 async fn check(app: &AppHandle) -> Checked {
     let ready = app.state::<Updater>().ready.lock().as_ref().map(|(u, _)| u.version.clone());
     if let Some(version) = ready {
@@ -210,6 +239,12 @@ fn found(app: &AppHandle, version: &str) {
 
 /// 安裝已下載的更新並重新啟動。Windows 會由安裝程式關閉並重新開啟 CopyC；macOS 換好 App 後自己重新啟動。
 /// 沒有下載好的更新（或安裝失敗）時回傳 false，頁面改為打開官網下載。
+#[cfg(not(feature = "updater"))]
+pub fn install(_app: &AppHandle) -> bool {
+    false
+}
+
+#[cfg(feature = "updater")]
 pub fn install(app: &AppHandle) -> bool {
     let Some((update, bytes)) = app.state::<Updater>().ready.lock().take() else { return false };
     match update.install(bytes) {

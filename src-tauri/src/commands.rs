@@ -307,8 +307,10 @@ pub struct Overview {
     stats: Stats,
     history: Vec<HistoryOut>,
     recent_apps: Vec<String>,
-    /// Microsoft Store（MSIX）版：由商店負責更新
+    /// 商店版（Microsoft Store 或 Mac App Store）：由商店負責更新
     packaged: bool,
+    /// 發行管道：website、msstore、appstore
+    channel: &'static str,
     /// 有新版本時的版本號（不含 v）
     update: Option<String>,
     /// 新版本已經在背景下載好，可以直接重新啟動更新
@@ -332,6 +334,7 @@ pub fn get_overview(app: AppHandle, state: tauri::State<'_, AppState>) -> Overvi
         history: state.history_out(0, 10),
         recent_apps: state.recent_apps.lock().clone(),
         packaged: platform::is_packaged(),
+        channel: platform::channel(),
         update: state.update.lock().clone(),
         update_ready: app.state::<crate::updater::Updater>().is_ready(),
         device: platform::device_model_cached(),
@@ -399,6 +402,10 @@ pub fn open_download(state: tauri::State<'_, AppState>) {
 /// Give me a Kopi：打開官網的贊助區塊（MYR 用 DuitNow QR，其他貨幣用 GitHub Sponsors）。
 #[tauri::command]
 pub fn open_kopi(state: tauri::State<'_, AppState>) {
+    // Mac App Store 規定贊助只能用 App 內購，不能導到外部付款（App Store 版的頁面也不會顯示這個按鈕）
+    if cfg!(feature = "appstore") {
+        return;
+    }
     open_site(&state, "kopi");
 }
 

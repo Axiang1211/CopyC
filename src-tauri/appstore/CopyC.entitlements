@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Mac App Store 版的沙盒權限（官網版不使用沙盒，也不用這個檔）。
+  建置時 .github/workflows/release.yml 會把 __TEAM_ID__ 換成 Apple 開發者帳號的 Team ID。
+  - network.client：Google 登入、雲端中繼、Google Drive、遠端公告、錯誤回報
+  - network.server：Google 登入的本機回呼、同一個網路的電腦直接互傳
+  - device.bluetooth：沒有 Wi-Fi 時和手機用藍牙互傳
+  - files.user-selected.read-write：使用者拖進來或用選檔視窗選的檔案（互傳檔案）
+  - files.downloads.read-write：收到的檔案存到「下載」
+-->
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.app-sandbox</key>
+  <true/>
+  <key>com.apple.security.network.client</key>
+  <true/>
+  <key>com.apple.security.network.server</key>
+  <true/>
+  <key>com.apple.security.device.bluetooth</key>
+  <true/>
+  <key>com.apple.security.files.user-selected.read-write</key>
+  <true/>
+  <key>com.apple.security.files.downloads.read-write</key>
+  <true/>
+  <key>com.apple.application-identifier</key>
+  <string>__TEAM_ID__.top.dreamsworld.copyc</string>
+  <key>com.apple.developer.team-identifier</key>
+  <string>__TEAM_ID__</string>
+</dict>
+</plist>

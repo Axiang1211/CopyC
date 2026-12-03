@@ -1,6 +1,8 @@
 //! 開機自動啟動。官網版用 tauri-plugin-autostart（Windows 登錄檔 Run / macOS LaunchAgent）；
 //! Microsoft Store（MSIX）版的登錄檔寫入會被虛擬化，改用封裝清單裡的 StartupTask。
 //!
+//! Mac App Store 版在沙盒裡不能寫 LaunchAgent，改用系統的「登入項目」（SMAppService）。
+//!
 //! 兩者都可能呼叫阻塞的系統 API（WinRT 非同步作業），只能在背景執行緒呼叫。
 //!
 //! macOS 的 LaunchAgent 記的是「登記當下」App 的位置。沒有 Apple 簽名的 App 直接從 DMG 或「下載」打開時，
@@ -42,7 +44,7 @@ fn pending_file(app: &AppHandle) -> Option<PathBuf> {
 
 /// 每次啟動時呼叫（背景執行緒）：macOS 用現在的位置重新登記，補上之前沒能登記的。
 pub fn refresh(app: &AppHandle) {
-    if !cfg!(target_os = "macos") || misplaced() {
+    if !cfg!(target_os = "macos") || cfg!(feature = "appstore") || misplaced() {
         return;
     }
     let launcher = app.autolaunch();
@@ -56,10 +58,26 @@ pub fn refresh(app: &AppHandle) {
     }
 }
 
+/// Mac App Store 版：讀取或設定系統登入項目；其他版本回傳 None。
+fn login_item(set: Option<bool>) -> Option<Autostart> {
+    #[cfg(all(target_os = "macos", feature = "appstore"))]
+    return Some(match set {
+        Some(enabled) => crate::platform::set_login_item(enabled),
+        None => crate::platform::login_item_state(),
+    });
+    #[cfg(not(all(target_os = "macos", feature = "appstore")))]
+    let _ = set;
+    #[cfg(not(all(target_os = "macos", feature = "appstore")))]
+    return None;
+}
+
 pub fn state(app: &AppHandle) -> Autostart {
     #[cfg(windows)]
     if crate::platform::is_packaged() {
         return crate::platform::startup_task_state();
+    }
+    if let Some(state) = login_item(None) {
+        return state;
     }
     Autostart { enabled: app.autolaunch().is_enabled().unwrap_or(false), blocked: false, misplaced: misplaced() }
 }
@@ -68,6 +86,9 @@ pub fn set(app: &AppHandle, enabled: bool) -> Autostart {
     #[cfg(windows)]
     if crate::platform::is_packaged() {
         return crate::platform::set_startup_task(enabled);
+    }
+    if let Some(state) = login_item(Some(enabled)) {
+        return state;
     }
     if misplaced() {
         // 先不登記暫時的位置；記下使用者想要的，從「應用程式」打開時 refresh 會補上

@@ -16,3 +16,8 @@ marketing/
 # Android 原型（mobile/）的建置輸出
 mobile/src-tauri/target/
 mobile/src-tauri/gen/schemas/
+
+# Mac App Store 版建置時產生（Team ID、描述檔、建置編號），不進版本庫
+src-tauri/appstore/CopyC.entitlements.signed
+src-tauri/appstore/embedded.provisionprofile
+src-tauri/tauri.appstore.ci.json

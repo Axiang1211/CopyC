@@ -38,8 +38,15 @@ btleplug = "0.11"
 uuid = "1"
 if-addrs = "0.15"
 ed25519-dalek = "2"
-tauri-plugin-updater = "2"
+# 官網版的自動更新；Mac App Store 版（--no-default-features --features appstore）不編進來，由 App Store 更新
+tauri-plugin-updater = { version = "2", optional = true }
 tauri-plugin-dialog = "2"
+
+[features]
+default = ["updater"]
+updater = ["dep:tauri-plugin-updater"]
+# Mac App Store 版：沙盒、App Store 負責更新、開機啟動改用登入項目（SMAppService）、不顯示外部贊助連結
+appstore = []
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt", "macros"] }
@@ -71,6 +78,8 @@ objc2 = "0.6"
 objc2-foundation = "0.3"
 objc2-app-kit = "0.3"
 core-foundation = "0.10"
+# Mac App Store 版的開機啟動（登入項目，macOS 13 起）
+objc2-service-management = { version = "0.3", default-features = false, features = ["std", "SMAppService", "objc2", "objc2-foundation"] }
 
 [profile.release]
 codegen-units = 1

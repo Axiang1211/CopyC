@@ -1,0 +1,12 @@
+{
+  "plugins": { "updater": null },
+  "bundle": {
+    "targets": ["app"],
+    "createUpdaterArtifacts": false,
+    "macOS": {
+      "minimumSystemVersion": "13.0",
+      "entitlements": "appstore/CopyC.entitlements.signed",
+      "signingIdentity": null
+    }
+  }
+}

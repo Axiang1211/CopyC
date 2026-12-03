@@ -44,8 +44,14 @@ const platformLabel = (p) => ({ macos: 'macOS', windows: 'Windows', linux: t('pl
 function applyPlatform(platform) {
   document.body.dataset.platform = platform;
   $('#hero-platform').textContent = platformLabel(platform);
-  // 商店版由 Microsoft Store 負責更新
+  // 商店版由 Microsoft Store / App Store 負責更新
   $('#updates-row').hidden = overview.packaged;
+  // Mac App Store 版：更新全交給 App Store；不顯示外部贊助連結（App Store 規定只能用 App 內購）；
+  // 沙盒裡選的資料夾重開後就沒有權限，收到的檔案固定放在「下載」
+  const appStore = overview.channel === 'appstore';
+  $('#check-row').hidden = appStore;
+  $('#kopi-row').hidden = appStore;
+  $('#tx-dir-change').hidden = appStore;
   renderAutostart();
   $('#about-version').textContent = t('about.version', overview.version, platformLabel(platform));
   // Mac：顯示這台的型號，以及有沒有偵測到靈動島 / 瀏海
@@ -241,7 +247,9 @@ function renderAutostart() {
   // Mac 從 DMG 或暫存位置執行時不能登記（重開機就找不到），先請使用者拖進「應用程式」
   sw.disabled = autostart.blocked || autostart.misplaced;
   const hint = autostart.blocked
-    ? 'general.autostartBlocked'
+    ? overview.platform === 'macos'
+      ? 'general.autostartApprove'
+      : 'general.autostartBlocked'
     : autostart.misplaced
       ? 'general.autostartMove'
       : overview.platform === 'macos'

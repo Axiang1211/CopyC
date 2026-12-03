@@ -14,7 +14,7 @@ use objc2_app_kit::{
     NSBitmapImageFileType, NSBitmapImageRep, NSDeviceRGBColorSpace, NSGraphicsContext, NSPasteboard,
     NSWindow, NSWindowCollectionBehavior, NSWorkspace,
 };
-use objc2_foundation::{NSActivityOptions, NSDictionary, NSPoint, NSProcessInfo, NSRect, NSSize, NSString, NSURL};
+use objc2_foundation::{NSActivityOptions, NSArray, NSDictionary, NSPoint, NSProcessInfo, NSRect, NSSize, NSString, NSURL};
 use std::{
     path::{Path, PathBuf},
     sync::mpsc::Sender,
@@ -360,4 +360,57 @@ pub fn device_model() -> Option<String> {
             }
         })
         .clone()
+}
+
+/// 用 NSWorkspace 開啟網址（不另外執行 `open`，沙盒裡的 Mac App Store 版也能用）。
+pub fn workspace_open_url(url: &str) {
+    autoreleasepool(|_| {
+        if let Some(u) = NSURL::URLWithString(&NSString::from_str(url)) {
+            let _ = NSWorkspace::sharedWorkspace().openURL(&u);
+        }
+    });
+}
+
+/// 用預設的 App 打開檔案；`reveal` 時改為在 Finder 裡顯示並選取。
+pub fn open_file(path: &Path, reveal: bool) {
+    autoreleasepool(|_| {
+        let url = NSURL::fileURLWithPath(&NSString::from_str(&path.to_string_lossy()));
+        let workspace = NSWorkspace::sharedWorkspace();
+        if reveal {
+            workspace.activateFileViewerSelectingURLs(&NSArray::from_retained_slice(&[url]));
+        } else {
+            let _ = workspace.openURL(&url);
+        }
+    });
+}
+
+/// Mac App Store 版的開機啟動：系統「登入項目」（SMAppService，macOS 13 起）。
+/// 沙盒裡不能寫 LaunchAgent，這是 Apple 規定的做法。使用者在「系統設定 → 一般 → 登入項目」
+/// 關掉時狀態會是「需要允許」，App 無法自己打開，只能請使用者到那裡打開。
+#[cfg(feature = "appstore")]
+pub fn login_item_state() -> crate::autostart::Autostart {
+    use objc2_service_management::{SMAppService, SMAppServiceStatus};
+    let status = unsafe { SMAppService::mainAppService().status() };
+    crate::autostart::Autostart {
+        enabled: status == SMAppServiceStatus::Enabled,
+        blocked: status == SMAppServiceStatus::RequiresApproval,
+        misplaced: false,
+    }
+}
+
+#[cfg(feature = "appstore")]
+pub fn set_login_item(enabled: bool) -> crate::autostart::Autostart {
+    use objc2_service_management::SMAppService;
+    let service = unsafe { SMAppService::mainAppService() };
+    let result = unsafe {
+        if enabled {
+            service.registerAndReturnError()
+        } else {
+            service.unregisterAndReturnError()
+        }
+    };
+    if let Err(e) = result {
+        crate::diag::log("autostart", &format!("login item: {}", e.localizedDescription()));
+    }
+    login_item_state()
 }

@@ -11,6 +11,11 @@ on:
         description: "要發布的版本 tag（例如 v1.0.0）；留空則只建置不發布"
         required: false
         default: ""
+      appstore_upload:
+        description: "把 Mac App Store 版上傳到 App Store Connect（TestFlight）；需要 MAS_* 與 ASC_* Secrets"
+        type: boolean
+        required: false
+        default: false
 
 jobs:
   test:
@@ -26,6 +31,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libdbus-1-dev pkg-config
       - run: cargo test --manifest-path src-tauri/Cargo.toml
+      # Mac App Store 版的建置選項（沒有更新器）也要能編譯
+      - run: cargo check --manifest-path src-tauri/Cargo.toml --no-default-features --features appstore
 
   macos:
     needs: test
@@ -85,6 +92,103 @@ jobs:
         with:
           name: copyc-macos-installer
           path: dist/release/*
+
+  # Mac App Store 版：沙盒、App Store 負責更新（見 src-tauri/appstore/README.md）。
+  # 沒有設定 Secrets 時只建置（確認能編譯），不簽章、不打包。需要的 Secrets：
+  #   MAS_CERTIFICATE / MAS_CERTIFICATE_PASSWORD：一個 .p12（base64），裡面有「Apple Distribution」與
+  #     「Mac Installer Distribution」兩張憑證和私鑰（在鑰匙圈裡兩張一起選取後輸出）
+  #   MAS_SIGNING_IDENTITY：例如 Apple Distribution: 名字 (TEAMID)
+  #   MAS_INSTALLER_IDENTITY：例如 3rd Party Mac Developer Installer: 名字 (TEAMID)
+  #   MAS_PROVISION_PROFILE：「Mac App Store Connect」描述檔（.provisionprofile 的 base64）
+  #   APPLE_TEAM_ID：Team ID（和官網版公證共用）
+  #   ASC_KEY_ID / ASC_ISSUER_ID / ASC_KEY_P8：App Store Connect API 金鑰（上傳用；.p8 的全文）
+  macos-appstore:
+    needs: test
+    runs-on: macos-latest
+    env:
+      COPYC_GOOGLE_CLIENT_ID: ${{ secrets.COPYC_GOOGLE_CLIENT_ID }}
+      COPYC_GOOGLE_CLIENT_SECRET: ${{ secrets.COPYC_GOOGLE_CLIENT_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: appstore
+      - run: npm ci
+      - name: Prepare App Store signing (optional)
+        env:
+          MAS_CERTIFICATE: ${{ secrets.MAS_CERTIFICATE }}
+          MAS_CERTIFICATE_PASSWORD: ${{ secrets.MAS_CERTIFICATE_PASSWORD }}
+          MAS_SIGNING_IDENTITY: ${{ secrets.MAS_SIGNING_IDENTITY }}
+          MAS_PROVISION_PROFILE: ${{ secrets.MAS_PROVISION_PROFILE }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          ent=src-tauri/appstore/CopyC.entitlements
+          # 每次上傳的建置編號都要比上一次大：用這個工作流程的執行次數
+          extra="{\"bundle\":{\"macOS\":{\"bundleVersion\":\"$GITHUB_RUN_NUMBER\"}}}"
+          if [ -n "$APPLE_TEAM_ID" ]; then
+            sed "s/__TEAM_ID__/$APPLE_TEAM_ID/g" "$ent" > "$ent.signed"
+          else
+            grep -v -e application-identifier -e team-identifier -e __TEAM_ID__ "$ent" > "$ent.signed"
+          fi
+          if [ -n "$MAS_CERTIFICATE" ] && [ -n "$MAS_PROVISION_PROFILE" ] && [ -n "$MAS_SIGNING_IDENTITY" ] && [ -n "$APPLE_TEAM_ID" ]; then
+            kc="$RUNNER_TEMP/appstore.keychain-db"
+            pw="$(uuidgen)"
+            security create-keychain -p "$pw" "$kc"
+            security set-keychain-settings -lut 21600 "$kc"
+            security unlock-keychain -p "$pw" "$kc"
+            printf '%s' "$MAS_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/appstore.p12"
+            security import "$RUNNER_TEMP/appstore.p12" -k "$kc" -P "$MAS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign -T /usr/bin/productbuild
+            rm -f "$RUNNER_TEMP/appstore.p12"
+            security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$pw" "$kc" > /dev/null
+            security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+            printf '%s' "$MAS_PROVISION_PROFILE" | base64 --decode > src-tauri/appstore/embedded.provisionprofile
+            extra="{\"bundle\":{\"macOS\":{\"bundleVersion\":\"$GITHUB_RUN_NUMBER\",\"signingIdentity\":\"$MAS_SIGNING_IDENTITY\",\"files\":{\"embedded.provisionprofile\":\"appstore/embedded.provisionprofile\"}}}}"
+            echo "MAS_SIGNED=1" >> "$GITHUB_ENV"
+          fi
+          printf '%s' "$extra" > src-tauri/tauri.appstore.ci.json
+      # 不帶 APPLE_ID／APPLE_PASSWORD：App Store 版不做公證，由 App Store 審核
+      - name: Build (App Store)
+        run: npx tauri build --target universal-apple-darwin --config src-tauri/tauri.appstore.json --config src-tauri/tauri.appstore.ci.json -- --no-default-features --features appstore
+      - name: Check sandbox and package
+        if: env.MAS_SIGNED == '1'
+        env:
+          MAS_INSTALLER_IDENTITY: ${{ secrets.MAS_INSTALLER_IDENTITY }}
+        run: |
+          set -euo pipefail
+          app=src-tauri/target/universal-apple-darwin/release/bundle/macos/CopyC.app
+          codesign --verify --deep --strict "$app"
+          codesign -d --entitlements - --xml "$app" | grep -q com.apple.security.app-sandbox
+          test -f "$app/Contents/embedded.provisionprofile"
+          mkdir -p dist
+          productbuild --component "$app" /Applications --sign "$MAS_INSTALLER_IDENTITY" dist/CopyC-appstore.pkg
+      - name: Upload to App Store Connect
+        if: env.MAS_SIGNED == '1' && inputs.appstore_upload
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.appstoreconnect/private_keys
+          printf '%s\n' "$ASC_KEY_P8" > ~/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8
+          xcrun altool --upload-app -f dist/CopyC-appstore.pkg -t macos --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+          rm -f ~/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8
+      # .pkg 只給開發者，保留 1 天
+      - uses: actions/upload-artifact@v4
+        if: env.MAS_SIGNED == '1'
+        with:
+          name: copyc-appstore-private
+          path: dist/CopyC-appstore.pkg
+          retention-days: 1
 
   windows:
     needs: test

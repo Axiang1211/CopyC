@@ -19,10 +19,23 @@ mod fallback;
 #[cfg(not(any(windows, target_os = "macos")))]
 pub use fallback::*;
 
-/// 是否以 MSIX（Microsoft Store）封裝執行。只有 Windows 有封裝版本。
+/// 是否為商店版：Windows 以 MSIX（Microsoft Store）封裝執行，或 Mac App Store 版（`appstore` 建置）。
+/// 商店版由商店負責更新。
 #[cfg(not(windows))]
 pub fn is_packaged() -> bool {
-    false
+    cfg!(feature = "appstore")
+}
+
+/// 發行管道：官網版（website）、Microsoft Store（msstore）、Mac App Store（appstore）。
+/// 偏好設定依此決定要不要顯示外部贊助連結、檢查更新等。
+pub fn channel() -> &'static str {
+    if cfg!(feature = "appstore") {
+        "appstore"
+    } else if is_packaged() {
+        "msstore"
+    } else {
+        "website"
+    }
 }
 
 /// Microsoft Store 的更新只有 Windows 封裝版會用到。
@@ -56,8 +69,9 @@ pub fn set_hud_clickable(window: &tauri::WebviewWindow, clickable: bool) {
 pub fn open_url(url: &str) {
     #[cfg(windows)]
     shell_open(url);
+    // macOS 用 NSWorkspace 開啟（沙盒裡的 App Store 版也能用）
     #[cfg(target_os = "macos")]
-    let _ = std::process::Command::new("open").arg(url).spawn();
+    macos::workspace_open_url(url);
     #[cfg(not(any(windows, target_os = "macos")))]
     let _ = std::process::Command::new("xdg-open").arg(url).spawn();
 }

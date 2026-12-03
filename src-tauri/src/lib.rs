@@ -26,14 +26,17 @@ use tauri_plugin_autostart::MacosLauncher;
 const AUTOSTART_FLAG: &str = "--autostart";
 
 pub fn run() {
-    let app = tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             // 重複啟動時直接打開偏好設定，而不是再跑一份常駐程式
             settings_window::open(app);
         }))
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![AUTOSTART_FLAG])))
-        .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_dialog::init());
+    // 官網版才有自動更新；Mac App Store 版由 App Store 更新
+    #[cfg(feature = "updater")]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    let app = builder
         .invoke_handler(tauri::generate_handler![
             commands::get_settings,
             commands::update_settings,
@@ -96,9 +99,12 @@ pub fn run() {
             if first_run {
                 settings.onboarded = false;
                 let _ = settings.save(&settings_path);
-                // 規格：安裝即用、預設開機自動啟動；使用者可在偏好設定 → 一般關閉
-                let handle = app.handle().clone();
-                std::thread::spawn(move || autostart::set(&handle, true));
+                // 規格：安裝即用、預設開機自動啟動；使用者可在偏好設定 → 一般關閉。
+                // Mac App Store 規定不能未經同意就在登入時自動啟動，App Store 版改由使用者自己打開。
+                if !cfg!(feature = "appstore") {
+                    let handle = app.handle().clone();
+                    std::thread::spawn(move || autostart::set(&handle, true));
+                }
             } else {
                 // macOS：用現在的位置重新登記開機啟動（搬過位置、或第一次是從 DMG 打開的）
                 let handle = app.handle().clone();
@@ -116,7 +122,7 @@ pub fn run() {
             // 遠端資料（公告、黑名單、同步緊急開關）：先用上次下載的，背景再更新
             remote::load_cached(app.handle());
             remote::start(app.handle());
-            // 自動更新：官網版自己下載安裝；商店版請 Microsoft Store 更新
+            // 自動更新：官網版自己下載安裝；Microsoft Store 版請商店更新；Mac App Store 版完全交給 App Store
             updater::start(app.handle());
 
             let config_dir = app.path().app_config_dir()?;
