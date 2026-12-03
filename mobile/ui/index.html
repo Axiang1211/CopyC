@@ -165,9 +165,6 @@
           <p data-i18n="set.tileDesc"></p>
         </div>
         </div>
-        <button class="press btn ghost small" id="sign-out" type="button" data-i18n="in.signOut"></button>
-        <button class="press btn ghost small danger" id="delete-account" type="button" data-i18n="acct.delete" hidden></button>
-        <p class="hint center" id="delete-account-desc" data-i18n="acct.deleteDesc" hidden></p>
       </div>
 
       <!-- 會員中心（第二層頁面）：從「設定」的會員卡片進來 -->
@@ -190,11 +187,44 @@
         <div class="buy-grid" id="buy-once"></div>
         <h2 class="group-title" data-i18n="member.monthly"></h2>
         <p class="hint" data-i18n="member.monthlyDesc"></p>
+        <section class="card sub-current" id="sub-current" hidden>
+          <h3 id="sub-current-text"></h3>
+          <p id="sub-current-state" hidden data-i18n="member.cancelled"></p>
+          <button class="sub-cancel press" id="sub-cancel" type="button" data-i18n="member.cancel"></button>
+        </section>
         <div class="buy-grid" id="buy-monthly"></div>
         <p class="hint center" id="member-note" data-i18n="member.playNote"></p>
+        <!-- 帳號：登出與刪除帳號 -->
+        <div class="member-account" id="member-account">
+          <button class="press btn ghost small" id="sign-out" type="button" data-i18n="in.signOut"></button>
+          <button class="press btn ghost small danger" id="delete-account" type="button" data-i18n="acct.delete" hidden></button>
+          <p class="hint center" id="delete-account-desc" data-i18n="acct.deleteDesc" hidden></p>
+        </div>
       </div>
     </section>
   </main>
+
+  <!-- 刪除帳號：全螢幕警告。保留帳號是大按鈕，刪除是灰色小字，倒數結束才能按 -->
+  <div id="delete-dialog" class="danger-dialog" role="alertdialog" aria-modal="true" aria-labelledby="del-title" hidden>
+    <div class="danger-body">
+      <div class="danger-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4.5"/><path d="M12 17.4v.1"/></svg>
+      </div>
+      <h2 id="del-title" data-i18n="del.title"></h2>
+      <p class="danger-lead" data-i18n="del.lead"></p>
+      <ul class="danger-list">
+        <li data-i18n="del.w1"></li>
+        <li id="del-w2"></li>
+        <li data-i18n="del.w3"></li>
+        <li data-i18n="del.w4"></li>
+        <li data-i18n="del.w5"></li>
+      </ul>
+    </div>
+    <div class="danger-actions">
+      <button class="press btn primary" id="del-keep" type="button" data-i18n="del.keep"></button>
+      <button class="del-confirm" id="del-confirm" type="button" disabled></button>
+    </div>
+  </div>
 
   <!-- 語言選單：從下方滑出，目前的語言有對勾 -->
   <div id="lang-sheet" hidden>

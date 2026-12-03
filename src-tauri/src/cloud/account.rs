@@ -104,7 +104,10 @@ struct ErrorBody {
 }
 
 async fn send<T: DeserializeOwned>(req: reqwest::RequestBuilder) -> Result<T, ApiError> {
-    let resp = req.send().await.map_err(|_| ApiError::Network)?;
+    read(req.send().await.map_err(|_| ApiError::Network)?).await
+}
+
+async fn read<T: DeserializeOwned>(resp: reqwest::Response) -> Result<T, ApiError> {
     let status = resp.status().as_u16();
     if (200..300).contains(&status) {
         return resp.json::<T>().await.map_err(|_| ApiError::Network);
@@ -252,9 +255,15 @@ pub async fn delete(http: &reqwest::Client, access: &str) -> Result<(), ApiError
 /// `store` 目前是 "google"（Android）。伺服器的錯誤代碼（pending、other_account…）在 Conflict 裡。
 #[allow(dead_code)] // 電腦版之後接 Microsoft Store／App Store 時使用
 pub async fn purchase(http: &reqwest::Client, access: &str, store: &str, product: &str, token: &str) -> Result<AccountInfo, ApiError> {
-    send::<AccountOut>(post(http, "/api/account/purchase", Some(access), json!({ "store": store, "productId": product, "token": token })))
+    let resp = post(http, "/api/account/purchase", Some(access), json!({ "store": store, "productId": product, "token": token }))
+        .send()
         .await
-        .map(|a| a.account)
+        .map_err(|_| ApiError::Network)?;
+    // 伺服器暫時無法向商店確認（例如 Google 的權限還沒生效）：購買還在，之後補交
+    if resp.status().as_u16() == 502 {
+        return Err(ApiError::Conflict("upstream".into()));
+    }
+    read::<AccountOut>(resp).await.map(|a| a.account)
 }
 
 /// 用 Apple 登入（或綁定 Apple）的網頁。`ret` 是登入完成後跳回來的地方（本機回呼或 copyc://auth）。

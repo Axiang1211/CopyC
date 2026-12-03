@@ -1416,3 +1416,135 @@ body.signed .toast {
 .buy-grid .btn {
   min-height: 52px;
 }
+
+/* 會員中心：目前的每月支持 */
+.sub-current {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.sub-current h3 {
+  margin: 0;
+}
+.sub-current p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.sub-cancel {
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: var(--danger);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.sub-current + .buy-grid {
+  margin-top: 10px;
+}
+/* 會員中心最下方：登出、刪除帳號 */
+.member-account {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 28px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.member-account .btn.small {
+  margin: 12px auto 0;
+}
+
+/* 刪除帳號：全螢幕警告 */
+.danger-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  padding: calc(env(safe-area-inset-top, 0px) + 28px) 24px calc(env(safe-area-inset-bottom, 0px) + 24px);
+  overflow-y: auto;
+  animation: danger-in 260ms ease-out;
+}
+@keyframes danger-in {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+.danger-body {
+  flex: 1;
+}
+.danger-icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+  margin: 12px 0 20px;
+}
+.danger-icon svg {
+  width: 34px;
+  height: 34px;
+  fill: none;
+  stroke: var(--danger);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.danger-dialog h2 {
+  margin: 0 0 10px;
+  font-size: 26px;
+  line-height: 1.25;
+  color: var(--danger);
+}
+.danger-lead {
+  margin: 0 0 18px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.danger-list {
+  margin: 0;
+  padding: 16px 16px 16px 34px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent);
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: var(--ink);
+}
+.danger-list li + li {
+  margin-top: 8px;
+}
+.danger-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding-top: 24px;
+}
+.danger-actions .btn {
+  min-height: 56px;
+  font-size: 17px;
+}
+.del-confirm {
+  border: 0;
+  background: none;
+  padding: 6px 8px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--faint);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.del-confirm:disabled {
+  opacity: 0.6;
+  text-decoration: none;
+}

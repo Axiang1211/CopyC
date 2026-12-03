@@ -576,6 +576,7 @@ function renderMember() {
   const prev = [...TIERS].reverse().find(([, min]) => spent > min)?.[1] ?? 0;
   $('#member-bar').style.width = next ? `${Math.min(100, ((spent - prev) / (next[1] + 1 - prev)) * 100)}%` : '100%';
   $('#member-signin').hidden = signed;
+  $('#member-account').hidden = !signed;
   $('#tier-list').replaceChildren(
     ...TIERS.map(([id, min, perks]) => {
       const c = document.createElement('section');
@@ -596,24 +597,70 @@ const ONCE = [[99, 'top.dreamsworld.copyc.tip.1'], [199, 'top.dreamsworld.copyc.
 const MONTHLY = [[99, 'top.dreamsworld.copyc.monthly.1'], [199, 'top.dreamsworld.copyc.monthly.2'], [299, 'top.dreamsworld.copyc.monthly.3']];
 /** null：還在查；[]：這台不能用 Google Play 付款 */
 let products = null;
+/** 這個 Google Play 帳號目前的每月支持（含已取消、本期還沒結束的） */
+let subs = [];
 let buying = false;
+const PLAY_SUBS = 'https://play.google.com/store/account/subscriptions';
+
+function openPlaySubs(id) {
+  const url = `${PLAY_SUBS}?sku=${encodeURIComponent(id)}&package=top.dreamsworld.copyc`;
+  if (bridge?.openWeb) bridge.openWeb(url);
+  else window.open(url, '_blank');
+}
 
 function renderBuy(signed) {
   const prices = new Map((products ?? []).map((p) => [p.id, p.price]));
-  const buy = ([cents, id], monthly) => {
-    const price = prices.get(id) || usd(cents);
-    const b = textEl('button', monthly ? T['member.perMonth'](price) : price, 'press btn ghost');
+  const priceOf = ([cents, id]) => prices.get(id) || usd(cents);
+  const buy = (p, monthly) => {
+    const [, id] = p;
+    const b = textEl('button', monthly ? T['member.perMonth'](priceOf(p)) : priceOf(p), 'press btn ghost');
     b.type = 'button';
     b.disabled = !signed || buying || !prices.has(id);
     b.addEventListener('click', () => buyProduct(id));
     return b;
   };
   $('#buy-once').replaceChildren(...ONCE.map((p) => buy(p, false)));
-  $('#buy-monthly').replaceChildren(...MONTHLY.map((p) => buy(p, true)));
+
+  // 每月支持：訂閱中只顯示目前的檔位與「取消連續支持」，其他檔位要等取消後才能選
+  const sub = signed ? subs.find((s) => s.autoRenewing) ?? subs[0] : null;
+  const plan = sub && MONTHLY.find(([, id]) => id === sub.productId);
+  $('#sub-current').hidden = !plan;
+  if (plan) {
+    $('#sub-current-text').textContent = T['member.current'](T['member.perMonth'](priceOf(plan)));
+    $('#sub-current-state').hidden = sub.autoRenewing;
+    $('#sub-cancel').hidden = !sub.autoRenewing;
+    $('#sub-cancel').onclick = () => openPlaySubs(sub.productId);
+  }
+  const active = plan && sub.autoRenewing;
+  $('#buy-monthly').hidden = Boolean(active);
+  $('#buy-monthly').replaceChildren(
+    ...MONTHLY.map((p) => {
+      const b = buy(p, true);
+      // 已取消、本期還沒結束的同一個檔位：到 Google Play 恢復訂閱
+      if (plan && p[1] === sub.productId) {
+        const again = textEl('button', T['member.perMonth'](priceOf(p)), 'press btn ghost');
+        again.type = 'button';
+        again.addEventListener('click', () => openPlaySubs(p[1]));
+        return again;
+      }
+      return b;
+    }),
+  );
   $('#member-note').textContent = products && products.length === 0 ? T['member.storeUnavailable'] : T['member.playNote'];
 }
 
+async function loadSubs() {
+  try {
+    subs = await invoke('store_subscriptions');
+  } catch {
+    subs = [];
+  }
+  if (!$('#panel-member').hidden) renderBuy(Boolean(status?.signedIn));
+}
+
 const STORE_ERR = {
+  verifying: 'member.verifying',
+  failed: 'member.failed',
   pending: 'member.pending',
   owned: 'member.owned',
   otherAccount: 'member.otherAccount',
@@ -642,6 +689,7 @@ async function buyProduct(id) {
   } finally {
     buying = false;
     await refresh();
+    await loadSubs();
     renderMember();
   }
 }
@@ -668,6 +716,7 @@ async function restorePurchases() {
 function openMember() {
   renderMember();
   if (products === null || products.length === 0) loadProducts();
+  loadSubs();
   restorePurchases();
   $('#panel-settings').hidden = true;
   $('#panel-member').hidden = false;
@@ -723,14 +772,67 @@ function closeSignIn() {
 $('#sign-in-open').addEventListener('click', openSignIn);
 $('#signin-scrim').addEventListener('click', closeSignIn);
 $('#use-google').addEventListener('click', signInGoogle);
-confirmTap($('#delete-account'), T['acct.delete'], T['acct.confirm'], async () => {
-  await run('delete_account');
-  history = [];
-  recent = [];
+/* 刪除帳號：全螢幕警告。倒數 5 秒後才能按「仍要刪除」，避免誤觸 */
+const delDialog = $('#delete-dialog');
+const delConfirm = $('#del-confirm');
+let delTimer = 0;
+let deleting = false;
+
+function openDelete() {
+  const tier = status?.tier ?? 'free';
+  $('#del-w2').textContent = T['del.w2'](TIER_NAME[tier] ?? 'Free', usd(status?.spentCents ?? 0));
+  delDialog.hidden = false;
+  $('#del-keep').focus();
+  let left = 5;
+  delConfirm.disabled = true;
+  delConfirm.textContent = T['del.wait'](left);
+  clearInterval(delTimer);
+  delTimer = setInterval(() => {
+    left -= 1;
+    if (left > 0) {
+      delConfirm.textContent = T['del.wait'](left);
+      return;
+    }
+    clearInterval(delTimer);
+    delConfirm.disabled = false;
+    delConfirm.textContent = T['del.confirm'];
+  }, 1000);
+}
+
+function closeDelete() {
+  if (deleting) return;
+  clearInterval(delTimer);
+  delDialog.hidden = true;
+}
+
+$('#delete-account').textContent = T['acct.delete'];
+$('#delete-account').addEventListener('click', openDelete);
+$('#del-keep').addEventListener('click', closeDelete);
+delConfirm.addEventListener('click', async () => {
+  if (deleting || delConfirm.disabled) return;
+  deleting = true;
+  delConfirm.disabled = true;
+  $('#del-keep').disabled = true;
+  delConfirm.textContent = T['del.deleting'];
   try {
-    localStorage.removeItem(RECENT_KEY);
-  } catch {}
-  renderRecent();
+    await invoke('delete_account');
+    history = [];
+    recent = [];
+    try {
+      localStorage.removeItem(RECENT_KEY);
+    } catch {}
+    renderRecent();
+    deleting = false;
+    closeDelete();
+    selectTab('settings');
+  } catch (e) {
+    deleting = false;
+    $('#del-keep').disabled = false;
+    delConfirm.disabled = false;
+    delConfirm.textContent = T['del.confirm'];
+    toast(errText(e));
+  }
+  refresh();
 });
 // App 是被 copyc://auth 打開的（冷啟動）
 setTimeout(() => window.copycAuthReturn(), 0);
@@ -1217,6 +1319,7 @@ document.addEventListener('visibilitychange', () => {
   takePending();
   invoke('resume').catch(() => {});
   refresh().then(autoSend).then(restorePurchases);
+  if (!$('#panel-member').hidden) loadSubs();
   askPendingReport();
 });
 

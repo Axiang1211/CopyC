@@ -62,6 +62,12 @@ async fn store_buy(app: tauri::AppHandle, product: String) -> Result<(), store::
     store::buy(&app, &product).await
 }
 
+/// 目前的每月支持（Google Play 訂閱）。
+#[tauri::command]
+async fn store_subscriptions(app: tauri::AppHandle) -> Result<Vec<store::Subscription>, store::StoreError> {
+    store::subscriptions(&app).await
+}
+
 /// 補交已付款、還沒記上的購買。
 #[tauri::command]
 async fn store_restore(app: tauri::AppHandle) -> Result<usize, store::StoreError> {
@@ -236,6 +242,7 @@ pub fn run() {
             store_products,
             store_buy,
             store_restore,
+            store_subscriptions,
             key_answer,
             key_reset,
             key_retry,

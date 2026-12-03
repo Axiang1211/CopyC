@@ -172,6 +172,22 @@ class BillingPlugin(private val activity: Activity) : Plugin(activity), Purchase
     }, { invoke.reject(it, "unavailable") })
   }
 
+  /** 這個 Google Play 帳號目前的訂閱（包含已取消、但這一期還沒結束的）：autoRenewing 為 false 代表已取消。 */
+  @Command
+  fun subscriptions(invoke: Invoke) {
+    connect({ c ->
+      c.queryPurchasesAsync(QueryPurchasesParams.newBuilder().setProductType(ProductType.SUBS).build()) { result, list ->
+        val out = JSArray()
+        if (result.responseCode == BillingResponseCode.OK) {
+          for (p in list) {
+            if (p.purchaseState == Purchase.PurchaseState.PURCHASED) out.put(json(p).put("autoRenewing", p.isAutoRenewing))
+          }
+        }
+        invoke.resolve(JSObject().put("subscriptions", out))
+      }
+    }, { invoke.reject(it, "unavailable") })
+  }
+
   private fun json(p: Purchase): JSObject = JSObject()
     .put("token", p.purchaseToken)
     .put("productId", p.products.firstOrNull() ?: "")

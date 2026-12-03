@@ -67,6 +67,9 @@ pub enum StoreError {
     Unavailable,
     RateLimited,
     Network,
+    /// 已付款，但伺服器暫時沒辦法向 Google 確認：之後打開 App 會自動補記
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    Verifying,
     Failed,
 }
 
@@ -89,6 +92,7 @@ impl From<account::ApiError> for StoreError {
         match e {
             ApiError::Conflict(code) if code == "pending" => StoreError::Pending,
             ApiError::Conflict(code) if code == "other_account" => StoreError::OtherAccount,
+            ApiError::Conflict(code) if code == "upstream" => StoreError::Verifying,
             ApiError::Conflict(_) => StoreError::Failed,
             ApiError::SignedOut => StoreError::SignedOut,
             ApiError::Unavailable => StoreError::Unavailable,
@@ -195,12 +199,27 @@ pub async fn buy(app: &AppHandle, product: &str) -> Result<(), StoreError> {
     cloud.copyc_access().await?;
     #[cfg(target_os = "android")]
     {
-        let args = BuyArgs { product_id: product.to_string(), subscription, account_id: id };
-        let out = billing(app)?.0.run_mobile_plugin_async::<PurchaseOut>("buy", args).await.map_err(plugin_error)?;
+        let launch = || {
+            let args = BuyArgs { product_id: product.to_string(), subscription, account_id: id.clone() };
+            async move { billing(app)?.0.run_mobile_plugin_async::<PurchaseOut>("buy", args).await.map_err(plugin_error) }
+        };
+        let out = match launch().await {
+            // 一次性商品「已擁有」：上一筆還沒交給伺服器（所以還沒消耗）。先補交，再買一次。
+            Err(StoreError::Owned) if !subscription => {
+                restore(app).await?;
+                launch().await?
+            }
+            other => other?,
+        };
         if out.pending {
             return Err(StoreError::Pending);
         }
-        submit(&cloud, &out).await
+        match submit(&cloud, &out).await {
+            Ok(()) => Ok(()),
+            Err(e @ (StoreError::OtherAccount | StoreError::SignedOut)) => Err(e),
+            // 已經付款，只是暫時沒記上：之後打開 App 會自動補交
+            Err(_) => Err(StoreError::Verifying),
+        }
     }
     #[cfg(not(target_os = "android"))]
     {
@@ -233,7 +252,7 @@ pub async fn restore(app: &AppHandle) -> Result<usize, StoreError> {
             match submit(&cloud, p).await {
                 Ok(()) => done += 1,
                 // 別的帳號的購買（同一個 Google Play 帳號登入過另一個 CopyC 帳號）：略過
-                Err(StoreError::OtherAccount) | Err(StoreError::Pending) | Err(StoreError::Failed) => {}
+                Err(StoreError::OtherAccount | StoreError::Pending | StoreError::Failed) => {}
                 Err(e) => return Err(e),
             }
         }
@@ -241,4 +260,36 @@ pub async fn restore(app: &AppHandle) -> Result<usize, StoreError> {
     }
     #[cfg(not(target_os = "android"))]
     Ok(0)
+}
+
+/// 這個 Google Play 帳號目前的訂閱。`auto_renewing` 為 false：已取消，這一期結束後停止。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Subscription {
+    pub product_id: String,
+    #[serde(default)]
+    pub auto_renewing: bool,
+}
+
+#[derive(Deserialize)]
+#[allow(dead_code)]
+struct SubscriptionsOut {
+    subscriptions: Vec<Subscription>,
+}
+
+pub async fn subscriptions(app: &AppHandle) -> Result<Vec<Subscription>, StoreError> {
+    #[cfg(target_os = "android")]
+    {
+        let out = billing(app)?
+            .0
+            .run_mobile_plugin_async::<SubscriptionsOut>("subscriptions", serde_json::json!({}))
+            .await
+            .map_err(plugin_error)?;
+        Ok(out.subscriptions.into_iter().filter(|s| MONTHLY.contains(&s.product_id.as_str())).collect())
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        Ok(Vec::new())
+    }
 }
