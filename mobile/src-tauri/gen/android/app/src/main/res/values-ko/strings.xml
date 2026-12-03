@@ -10,4 +10,6 @@
     <string name="file_incoming">"%1$s · 24시간 안에 탭해서 다운로드"</string>
     <string name="problem_title">"CopyC에 문제가 발생했습니다"</string>
     <string name="problem_text">"탭하여 개발자에게 보고"</string>
+    <string name="key_request_title">"'%1$s'이(가) CopyC 계정에 참여하려고 합니다"</string>
+    <string name="key_request_text">"CopyC를 열어 허용하거나 거절하세요"</string>
 </resources>

@@ -9,6 +9,7 @@ mod cloud;
 mod files;
 mod history;
 mod lan;
+mod member;
 
 use cloud::{ClipEvent, Cloud, CloudError, Prefs, Status};
 use serde::Serialize;
@@ -23,6 +24,49 @@ fn status(cloud: State<'_, Cloud>) -> Status {
 #[tauri::command]
 async fn sign_in(app: tauri::AppHandle) -> Result<(), CloudError> {
     app.state::<Cloud>().sign_in().await
+}
+
+/// 用 Apple 登入（已經登入時是綁定 Apple）：回傳要在瀏覽器打開的網址。
+#[tauri::command]
+async fn apple_start(app: tauri::AppHandle) -> Result<String, CloudError> {
+    app.state::<Cloud>().apple_start().await
+}
+
+/// 瀏覽器跳回 copyc://auth 之後完成登入。
+#[tauri::command]
+async fn apple_finish(app: tauri::AppHandle, url: String) -> Result<(), CloudError> {
+    let cloud = app.state::<Cloud>();
+    let result = cloud.apple_finish(&url).await;
+    cloud.changed();
+    result
+}
+
+#[tauri::command]
+async fn unlink(app: tauri::AppHandle, provider: String) -> Result<(), CloudError> {
+    if provider != "google" && provider != "apple" {
+        return Ok(());
+    }
+    app.state::<Cloud>().unlink(&provider).await
+}
+
+#[tauri::command]
+async fn delete_account(app: tauri::AppHandle) -> Result<(), CloudError> {
+    app.state::<Cloud>().delete_account().await
+}
+
+#[tauri::command]
+async fn key_answer(app: tauri::AppHandle, id: String, allow: bool) -> Result<(), CloudError> {
+    app.state::<Cloud>().answer_request(&id, allow).await
+}
+
+#[tauri::command]
+async fn key_reset(app: tauri::AppHandle) -> Result<(), CloudError> {
+    app.state::<Cloud>().reset_key().await
+}
+
+#[tauri::command]
+fn key_retry(app: tauri::AppHandle) {
+    app.state::<Cloud>().retry_key_request();
 }
 
 #[tauri::command]
@@ -165,6 +209,13 @@ pub fn run() {
             status,
             sign_in,
             sign_out,
+            apple_start,
+            apple_finish,
+            unlink,
+            delete_account,
+            key_answer,
+            key_reset,
+            key_retry,
             read_clipboard,
             write_clipboard,
             send_text,
@@ -200,6 +251,8 @@ pub fn run() {
             tauri::async_runtime::spawn(async move { files::run(handle).await });
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move { ble::run(handle).await });
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move { member::run(handle).await });
             Ok(())
         })
         .run(tauri::generate_context!())

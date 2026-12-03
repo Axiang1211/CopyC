@@ -1200,3 +1200,89 @@ body.signed .toast {
   gap: 10px;
   margin-top: 4px;
 }
+
+/* ---------------- CopyC 帳號：Apple 登入、登入方式、加密金鑰 ---------------- */
+
+/* Apple 的按鈕規範：黑底白字（深色模式白底黑字）、Apple 標誌在文字前 */
+.btn.apple {
+  margin-top: 10px;
+  background: #000;
+  color: #fff;
+}
+.btn.apple .apple-logo {
+  width: 19px;
+  height: 19px;
+  fill: currentColor;
+  stroke: none;
+  margin-top: -3px;
+}
+@media (prefers-color-scheme: dark) {
+  .btn.apple {
+    background: #fff;
+    color: #000;
+  }
+}
+.id-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.id-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 6px 6px 14px;
+  border-radius: 14px;
+  background: var(--sunken);
+  border: 1px solid var(--line);
+}
+.id-row b {
+  flex: none;
+  font-size: 14px;
+}
+.id-row span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 13px;
+}
+.id-row .btn.small {
+  margin: 0;
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+.id-row.empty span {
+  color: var(--faint);
+}
+.btn.danger {
+  color: var(--danger);
+}
+.hint.center {
+  text-align: center;
+}
+.key-card {
+  border: 1.5px solid var(--brand);
+}
+.key-card .code {
+  margin: 4px 0 12px;
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: var(--brand-strong);
+  font-variant-numeric: tabular-nums;
+}
+.key-card .btns {
+  display: flex;
+  gap: 10px;
+}
+.key-card .btns .btn {
+  min-height: 46px;
+}
+.key-card .btn.small {
+  margin: 4px 0 0;
+}

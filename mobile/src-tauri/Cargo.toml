@@ -25,6 +25,9 @@ parking_lot = "0.12"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
 tokio = { version = "1", features = ["sync", "time", "macros", "net", "io-util", "fs"] }
 sha2 = "0.10"
+# 新裝置向已登入的裝置要加密金鑰（和電腦版共用 handover.rs）
+x25519-dalek = { version = "2", features = ["static_secrets"] }
+hkdf = "0.12"
 tokio-tungstenite = { version = "0.24", default-features = false, features = ["connect", "rustls-tls-webpki-roots"] }
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 if-addrs = "0.15"

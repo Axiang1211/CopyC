@@ -39,6 +39,8 @@ class MainActivity : TauriActivity() {
   // 從分享選單或「選擇檔案」來的檔案：複製到 App 的暫存資料夾後交給畫面（JSON：[{path, name, size}]）
   @Volatile private var sharedFiles: String? = null
   @Volatile private var preparing = false
+  // 用 Apple 登入後瀏覽器跳回來的網址（copyc://auth?…），還沒交給畫面
+  @Volatile private var authReturn: String? = null
   private var webView: WebView? = null
   private val io = Executors.newSingleThreadExecutor()
 
@@ -67,6 +69,13 @@ class MainActivity : TauriActivity() {
         }
       }
       Intent.ACTION_SEND_MULTIPLE -> prepareFiles(streamsOf(intent))
+      Intent.ACTION_VIEW -> {
+        val uri = intent.data
+        if (uri?.scheme == "copyc" && uri.host == "auth") {
+          authReturn = uri.toString()
+          runOnUiThread { webView?.evaluateJavascript("window.copycAuthReturn && window.copycAuthReturn()", null) }
+        }
+      }
       ACTION_SEND_CLIPBOARD -> pendingAction = "sendClipboard"
       ACTION_OPEN_FILES -> pendingAction = "openFiles"
     }
@@ -212,6 +221,27 @@ class MainActivity : TauriActivity() {
             ?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true
       } catch (e: Exception) {
         false
+      }
+
+      /** 用 Apple 登入後瀏覽器跳回來的網址（copyc://auth?…），沒有就是 null。 */
+      @JavascriptInterface
+      fun takeAuthReturn(): String? {
+        val url = authReturn
+        authReturn = null
+        return url
+      }
+
+      /** 用瀏覽器打開網頁（用 Apple 登入）。 */
+      @JavascriptInterface
+      fun openWeb(url: String) {
+        if (!url.startsWith("https://")) return
+        runOnUiThread {
+          try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE))
+          } catch (e: Exception) {
+            // 沒有瀏覽器
+          }
+        }
       }
 
       @JavascriptInterface

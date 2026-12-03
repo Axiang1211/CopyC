@@ -718,7 +718,8 @@ pub fn on_note(app: &AppHandle, note: FileNote) {
 pub async fn run(app: AppHandle) {
     loop {
         let files = app.state::<Files>();
-        if app.state::<Cloud>().signed_in() {
+        // 跨網路傳檔經由 Google Drive：這支要有登入 Google
+        if app.state::<Cloud>().signed_in() && app.state::<Cloud>().drive() {
             let _ = once(&app).await;
         }
         tokio::select! {

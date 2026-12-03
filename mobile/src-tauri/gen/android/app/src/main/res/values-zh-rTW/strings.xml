@@ -10,4 +10,6 @@
     <string name="file_incoming">"%1$s · 24 小時內點一下下載"</string>
     <string name="problem_title">"CopyC 發生問題"</string>
     <string name="problem_text">"點這裡回報給開發者"</string>
+    <string name="key_request_title">"「%1$s」想加入你的 CopyC 帳號"</string>
+    <string name="key_request_text">"打開 CopyC 允許或拒絕"</string>
 </resources>

@@ -262,6 +262,7 @@ async function refresh() {
   const note = $('#lan-note');
   note.hidden = !status.prefs.lan || (!needPerm && !status.lanPeers);
   note.textContent = needPerm ? T['set.lanPerm'] : T['set.lanPeers'](status.lanPeers);
+  renderAccount();
   if (status.error && status.error !== lastError) toast(errText(status.error));
   lastError = status.error;
   if (status.live === 'on' || status.lanPeers || status.blePeers) runPending();
@@ -417,6 +418,170 @@ if (bridge?.setLanguage) {
   $('.sheet-scrim').addEventListener('click', closeLangSheet);
   document.querySelectorAll('.lang-setting, .lang-foot').forEach((el) => (el.hidden = false));
 }
+
+/* ---------------- CopyC 帳號：Apple 登入、登入方式、加密金鑰 ---------------- */
+
+const PROVIDERS = { google: 'Google', apple: 'Apple' };
+
+/** 需要按兩次的按鈕（解除綁定、刪除帳號、建立新金鑰）。 */
+function confirmTap(btn, label, confirmText, action) {
+  let armed = 0;
+  btn.textContent = label;
+  btn.addEventListener('click', () => {
+    if (!armed) {
+      btn.textContent = confirmText;
+      armed = setTimeout(() => {
+        armed = 0;
+        btn.textContent = label;
+      }, 3000);
+      return;
+    }
+    clearTimeout(armed);
+    armed = 0;
+    btn.textContent = label;
+    action();
+  });
+}
+
+const formatCode = (code) => String(code ?? '').replace(/^(\d{3})(\d{3})$/, '$1 $2');
+
+function textEl(tag, text, cls) {
+  const el = document.createElement(tag);
+  if (cls) el.className = cls;
+  el.textContent = text;
+  return el;
+}
+
+async function run(cmd, args) {
+  try {
+    await invoke(cmd, args);
+  } catch (e) {
+    if (e !== 'cancelled') toast(errText(e));
+  }
+  refresh();
+}
+
+function renderAccount() {
+  const signed = Boolean(status?.signedIn);
+  const card = $('#account-card');
+  card.hidden = !signed || !status.account;
+  if (!card.hidden) {
+    const ids = status.identities ?? [];
+    $('#id-list').replaceChildren(
+      ...['google', 'apple'].map((provider) => {
+        const id = ids.find((i) => i.provider === provider);
+        const row = document.createElement('div');
+        row.className = `id-row${id ? '' : ' empty'}`;
+        row.append(textEl('b', PROVIDERS[provider]), textEl('span', id ? id.email ?? '' : ''));
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'press btn ghost small';
+        if (!id) {
+          btn.textContent = T[provider === 'google' ? 'acct.linkGoogle' : 'acct.linkApple'];
+          btn.addEventListener('click', provider === 'google' ? signInGoogle : signInApple);
+          row.append(btn);
+        } else if (ids.length > 1) {
+          confirmTap(btn, T['acct.unlink'], T['acct.confirm'], () => run('unlink', { provider }));
+          row.append(btn);
+        }
+        return row;
+      }),
+    );
+  }
+  // 這支沒有登入 Google：Drive 的功能（歷史紀錄、跨網路傳檔）停用
+  const noDrive = signed && status.account && !status.drive;
+  $('#no-drive').hidden = !noDrive;
+  $('#use-google').hidden = !noDrive || (status.identities ?? []).every((i) => i.provider !== 'google');
+  $('#delete-account').hidden = !signed || !status.account;
+  $('#delete-account-desc').hidden = !signed || !status.account;
+
+  // 這支還沒有加密金鑰／其他裝置請求金鑰
+  const alerts = [];
+  const key = status?.key?.state;
+  if (signed && !status.drive && (key === 'waiting' || key === 'denied')) {
+    const c = document.createElement('section');
+    c.className = 'card key-card';
+    if (key === 'waiting') {
+      c.append(textEl('h3', T['key.waitTitle']), textEl('p', T['key.waitDesc']), textEl('p', T['key.code'], 'hint'), textEl('div', formatCode(status.key.code), 'code'));
+      const reset = document.createElement('button');
+      reset.type = 'button';
+      reset.className = 'press btn ghost small';
+      confirmTap(reset, T['key.reset'], T['key.resetConfirm'], () => run('key_reset'));
+      c.append(reset);
+    } else {
+      c.append(textEl('p', T['key.denied']));
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'press btn ghost small';
+      retry.textContent = T['key.retry'];
+      retry.addEventListener('click', () => run('key_retry'));
+      c.append(retry);
+    }
+    alerts.push(c);
+  }
+  for (const a of signed ? status.approvals ?? [] : []) {
+    const c = document.createElement('section');
+    c.className = 'card key-card';
+    c.append(textEl('h3', T['key.approveTitle'](a.name)), textEl('p', T['key.approveDesc'](formatCode(a.code))), textEl('div', formatCode(a.code), 'code'));
+    const btns = document.createElement('div');
+    btns.className = 'btns';
+    const deny = document.createElement('button');
+    deny.type = 'button';
+    deny.className = 'press btn ghost';
+    deny.textContent = T['key.deny'];
+    deny.addEventListener('click', () => run('key_answer', { id: a.id, allow: false }));
+    const allow = document.createElement('button');
+    allow.type = 'button';
+    allow.className = 'press btn primary';
+    allow.textContent = T['key.allow'];
+    allow.addEventListener('click', () => run('key_answer', { id: a.id, allow: true }));
+    btns.append(deny, allow);
+    c.append(btns);
+    alerts.push(c);
+  }
+  $('#key-alerts').replaceChildren(...alerts);
+}
+
+/** 用 Apple 登入（已經登入時是綁定 Apple）：在瀏覽器登入，完成後跳回 copyc://auth。 */
+async function signInApple() {
+  try {
+    const url = await invoke('apple_start');
+    if (bridge?.openWeb) bridge.openWeb(url);
+    else window.open(url, '_blank');
+  } catch (e) {
+    toast(errText(e));
+  }
+}
+
+/** 瀏覽器跳回 App（MainActivity 收到 copyc://auth?…）。 */
+window.copycAuthReturn = async () => {
+  const url = bridge?.takeAuthReturn?.();
+  if (!url) return;
+  await run('apple_finish', { url });
+};
+
+async function signInGoogle() {
+  try {
+    await invoke('sign_in');
+  } catch (e) {
+    if (e !== 'cancelled') toast(errText(e));
+  }
+  refresh();
+}
+
+$('#sign-in-apple').addEventListener('click', signInApple);
+$('#use-google').addEventListener('click', signInGoogle);
+confirmTap($('#delete-account'), T['acct.delete'], T['acct.confirm'], async () => {
+  await run('delete_account');
+  history = [];
+  recent = [];
+  try {
+    localStorage.removeItem(RECENT_KEY);
+  } catch {}
+  renderRecent();
+});
+// App 是被 copyc://auth 打開的（冷啟動）
+setTimeout(() => window.copycAuthReturn(), 0);
 
 /* ---------------- 登入／登出 ---------------- */
 

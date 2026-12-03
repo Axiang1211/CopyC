@@ -10,4 +10,6 @@
     <string name="file_incoming">"%1$s · ketik untuk muat turun dalam 24 jam"</string>
     <string name="problem_title">"Ada masalah dalam CopyC"</string>
     <string name="problem_text">"Ketik untuk melaporkan kepada pembangun"</string>
+    <string name="key_request_title">"\"%1$s\" mahu menyertai akaun CopyC anda"</string>
+    <string name="key_request_text">"Buka CopyC untuk benarkan atau tolak"</string>
 </resources>

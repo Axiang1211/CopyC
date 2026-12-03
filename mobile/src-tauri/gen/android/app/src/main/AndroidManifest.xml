@@ -41,6 +41,13 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
+            <!-- 用 Apple 登入：瀏覽器登入完成後跳回 copyc://auth?code=…&state=… -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="copyc" android:host="auth" />
+            </intent-filter>
             <!-- 圖片、影片與其他檔案：傳到電腦或其他手機（M2） -->
             <intent-filter android:label="@string/share_label">
                 <action android:name="android.intent.action.SEND" />

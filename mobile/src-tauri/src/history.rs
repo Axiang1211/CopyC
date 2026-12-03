@@ -68,6 +68,10 @@ pub fn cached(cloud: &Cloud) -> Vec<Item> {
 
 /// 下載比上次新的備份檔並合併，回傳完整清單（新的在前）。
 pub async fn refresh(cloud: &Cloud) -> Result<Vec<Item>, CloudError> {
+    // 歷史紀錄是各電腦備份到 Google Drive 的：這支沒有登入 Google 就只有手機上已有的
+    if !cloud.drive() {
+        return Ok(cached(cloud));
+    }
     let key = cloud.key().await?;
     let token = cloud.access_token().await?;
     let drive = Drive { http: &cloud.http, token: &token };

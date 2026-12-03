@@ -36,6 +36,7 @@ object CopyCBridge {
   private const val CHANNEL_RECEIVED = "received"
   private const val NOTIFY_RECEIVED = 2
   private const val NOTIFY_PROBLEM = 4
+  private const val NOTIFY_KEY_REQUEST = 9
   private val main = Handler(Looper.getMainLooper())
   private var multicastLock: WifiManager.MulticastLock? = null
 
@@ -76,6 +77,22 @@ object CopyCBridge {
       .setPublicVersion(public)
       .build()
     context.getSystemService(NotificationManager::class.java)?.notify(NOTIFY_RECEIVED, notification)
+  }
+
+  /** 有新裝置想加入 CopyC 帳號（App 不在前景時）：點了打開 App 核准。 */
+  @JvmStatic
+  fun notifyKeyRequest(context: Context, name: String) {
+    if (!canNotify(context)) return
+    ensureChannels(context)
+    val t = text(context)
+    val notification = NotificationCompat.Builder(context, CHANNEL_RECEIVED)
+      .setSmallIcon(R.drawable.ic_notification)
+      .setContentTitle(t.getString(R.string.key_request_title, name))
+      .setContentText(t.getString(R.string.key_request_text))
+      .setContentIntent(openApp(context))
+      .setAutoCancel(true)
+      .build()
+    context.getSystemService(NotificationManager::class.java)?.notify(NOTIFY_KEY_REQUEST, notification)
   }
 
   /** CopyC 在背景出錯：通知使用者，點了打開 App 詢問要不要回報。 */

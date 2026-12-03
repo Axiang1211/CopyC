@@ -10,4 +10,6 @@
     <string name="file_incoming">"%1$s · touchez pour télécharger (24 heures)"</string>
     <string name="problem_title">"Un problème est survenu dans CopyC"</string>
     <string name="problem_text">"Touchez pour le signaler au développeur"</string>
+    <string name="key_request_title">"« %1$s » veut rejoindre votre compte CopyC"</string>
+    <string name="key_request_text">"Ouvrez CopyC pour autoriser ou refuser"</string>
 </resources>

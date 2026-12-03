@@ -49,6 +49,20 @@ mod imp {
         .is_some()
     }
 
+    /// 有新裝置想加入帳號（App 不在前景時）：通知使用者打開 App 核准。
+    pub fn notify_key_request(name: &str) {
+        let _ = with_bridge(|env, class, ctx| {
+            let name = env.new_string(name)?;
+            env.call_static_method(
+                class,
+                "notifyKeyRequest",
+                "(Landroid/content/Context;Ljava/lang/String;)V",
+                &[JValue::Object(ctx), JValue::Object(&name)],
+            )?;
+            Ok(())
+        });
+    }
+
     /// App 在背景時出錯：通知使用者（點了打開 App 再詢問要不要回報）。
     pub fn notify_problem() {
         with_bridge(|env, class, ctx| {
@@ -225,6 +239,7 @@ mod imp {
     pub fn notify_received(_device: &str, _preview: &str) {}
     pub fn set_background(_on: bool) {}
     pub fn notify_problem() {}
+    pub fn notify_key_request(_name: &str) {}
     pub fn os_version() -> Option<String> {
         None
     }
