@@ -1,0 +1,28 @@
+# 一次性：把舊倉庫的 v1.0.0 與 v2.1.2 下載檔複製成這個公開倉庫的 Releases（完成後會刪掉這個檔案）
+name: Import releases
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SRC: https://github.com/Axiang1211/CopyC/releases/download
+    steps:
+      - uses: actions/checkout@v4
+      - name: v1.0.0
+        run: |
+          mkdir v100 && cd v100
+          for f in CopyC-macos-universal.dmg CopyC-windows-x64-setup.exe; do curl -fsSL -o "$f" "$SRC/v1.0.0/$f"; done
+          gh release create v1.0.0 --repo "$GITHUB_REPOSITORY" --target main --title "CopyC v1.0.0" --notes-file ../.github/import/v1.0.0.md --latest=false *
+      - name: v2.1.2
+        run: |
+          mkdir v212 && cd v212
+          for f in CopyC-macos-universal.dmg CopyC-macos-universal.app.tar.gz CopyC-macos-universal.app.tar.gz.sig latest.json; do curl -fsSL -o "$f" "$SRC/v2.1.2/$f"; done
+          grep -q 'github.com/Axiang1211/CopyC/releases/download/v2.1.2/' latest.json
+          gh release create v2.1.2 --repo "$GITHUB_REPOSITORY" --target main --title "CopyC v2.1.2" --notes-file ../.github/import/v2.1.2.md --latest *
+      - run: gh release list --repo "$GITHUB_REPOSITORY"
