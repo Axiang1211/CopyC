@@ -8,6 +8,7 @@
   <a href="https://www.copyc.app.dreamsworld.top/">官網</a> ·
   <a href="https://github.com/Axiang1211/CopyC/releases/latest">下載最新版</a> ·
   <a href="https://apps.microsoft.com/detail/9PGS1H8Z2N1P">Microsoft Store</a> ·
+  <a href="https://testflight.apple.com/join/Z8Hk2HtB">iPhone／iPad 測試版</a> ·
   <a href="https://github.com/Axiang1211/CopyC/issues">回報問題</a> ·
   <a href="https://www.copyc.app.dreamsworld.top/en/">English</a>
 </p>
@@ -18,7 +19,44 @@
 
 Copy 的發音很像馬來語的 **Kopi**（咖啡），所以它叫 CopyC，也是一杯在你需要時回應你的咖啡。
 
-> **認明官方下載管道**：CopyC 沒有「啟用碼」，也不會透過其他人代售。如果有人在以下管道以外向你收費，或要你付款才能下載，那都不是我們，請不要付款。Windows 版請只從 [Microsoft Store](https://apps.microsoft.com/detail/9PGS1H8Z2N1P) 安裝；Mac 版請從[官網](https://www.copyc.app.dreamsworld.top/)或本頁的 [Releases](https://github.com/Axiang1211/CopyC/releases/latest) 下載。
+> **認明官方下載管道**：CopyC 沒有「啟用碼」，也不會透過其他人代售。如果有人在以下管道以外向你收費，或要你付款才能下載，那都不是我們，請不要付款。Windows 版請只從 [Microsoft Store](https://apps.microsoft.com/detail/9PGS1H8Z2N1P) 安裝；Mac 版請從[官網](https://www.copyc.app.dreamsworld.top/)或本頁的 [Releases](https://github.com/Axiang1211/CopyC/releases/latest) 下載；iPhone／iPad 測試版只透過 Apple 的 [TestFlight](https://testflight.apple.com/join/Z8Hk2HtB) 安裝。
+
+## iPhone／iPad 版測試中
+
+CopyC 的 iPhone／iPad 版正在 TestFlight 公開測試：先在 App Store 安裝「TestFlight」，再[加入測試](https://testflight.apple.com/join/Z8Hk2HtB)。
+
+- **共用剪貼簿**：電腦、Android、iPhone、iPad 之間互通。其他裝置複製的文字，打開 CopyC 就放進這台的剪貼簿；這台複製的內容，按「把剪貼簿傳到其他裝置」就會傳到你所有的裝置。
+- **推播通知**：CopyC 沒開著時，其他裝置複製的內容會用通知告訴你（內容加密），點開就複製進來。
+- **互傳檔案與照片**：在「檔案」分頁選照片或檔案傳給其他裝置。傳給 Windows、Android 時，iPhone 拍的 HEIC、DNG 照片會自動轉成 JPG 或 PNG，對方直接就能打開（可以在設定關閉或改格式）。
+- **用 Google 或 Apple 登入**：和電腦版、Android 版同一個帳號。
+- **iPad 專屬版面**：和電腦版一樣的左側邊欄，橫向時分成兩欄。
+- **會員方案**：在 App Store 訂閱 Plus 或 Pro。測試期間的訂閱走測試環境，不會扣款。
+- 藍牙互傳與「分享」選單會在之後的版本加入。
+
+## 2.1.6 修正（電腦版）
+
+- **藍牙連不上手機**：電腦連上手機後，會去讀手機上的所有服務；有些手機（例如小米）有需要配對才能讀的服務，Windows 讀到那裡會一直等，CopyC 就一直停在「連線中」。Windows 版改成只讀 CopyC 自己的服務，用手機廣播的位址類型連線，並請 Windows 維持連線；每一步最多等 10 秒，逾時就稍後重試。Mac 版也加上同樣的逾時。
+
+## 2.1.5 修正
+
+- **Windows 重新整理**：按左下角「重新整理」時，頁面會先淡出、重新載入後再浮上來，按鈕會短暫顯示「已重新整理」。
+- **Wi-Fi 直連狀態更準**：手機關掉 Wi-Fi 或換到別的網路時，最多 20 秒就不再顯示「Wi-Fi 直連」；下拉重新整理（電腦按「重新整理」）時，也會確認直連的裝置還連得上，連不上的馬上移除。
+- **Windows 新版本提示**：按「立即檢查」時會先重新讀取官網公布的最新版本號；平常也改成每小時讀一次（原本 6 小時）。
+- **藍牙**：手機沒回應時，電腦等待重試的時間縮短（15 秒起，最多 2 分鐘），並在日誌記下更多連線過程，方便找出藍牙連不上的原因。
+
+## 2.1.4 修正
+
+- **登出不再影響其他裝置**：以前在一台裝置登出時，會向 Google 撤銷 CopyC 的授權，連帶讓其他裝置的歷史備份與跨網路傳檔停止（電腦版會顯示「這台沒有登入 Google」）。現在登出只刪除那台裝置的授權。
+- **Google 授權失效時，Wi-Fi 與藍牙照常**：電腦版會把加密金鑰留在這台，並改用帳號的「我的裝置」判斷有沒有手機，不再因為 Google Drive 暫時用不了就停掉藍牙與 Wi-Fi 直傳。
+- **家裡有兩台路由器也能 Wi-Fi 直連**：以前只靠在網路裡廣播找對方，路由器後面又接一台路由器（例如加了新的 Wi-Fi 路由器或延伸器）時就找不到。現在裝置會經由中繼（加密）互相告知在家裡網路的位址，直接連過去；只有單向連得通時，由連得上的一方維持一條直接連線，另一方也能從這條傳回來。不用改任何設定。
+- **新版本提示**：Android 從 Google Play 有新版本時，App 最上方會出現「有新版本」，按「更新」直接打開 Play 的更新畫面；Windows 版在 Microsoft Store 查不到更新時，也會參考官網公布的最新版本來提示，按「更新」打開商店頁面。
+- **Android 下拉重新整理**：頁面會先淡出、重新載入後再浮上來，並顯示「已重新整理」，一看就知道刷新了。
+- **Android 在背景時的藍牙**：沒有開「背景接收」時，App 離開畫面就先停止藍牙廣播（Android 會暫停背景的 App，電腦連上也不會有回應），回到 App 再自動開始。
+- **Android 導航列**：底部導航列改成半透明毛玻璃；點別的分頁時，玻璃選取框會帶著彈性滑過去，不再直接跳過去。
+- **修正：按「回報問題」後畫面全白**：Windows 版在錯誤提示按「回報問題」、而設定視窗還沒打開時，設定視窗會一片白、關也關不掉。現在會正常打開回報畫面。
+- **修正：藍牙一直回報錯誤**：手機在廣播、卻沒有回應時（例如 App 在背景被系統暫停），電腦版不再每 30 秒就跳出錯誤並上傳報告，改成記在日誌、稍後再試（1 分鐘起，每次加倍，最多 10 分鐘）。手機也會等藍牙服務準備好才開始廣播。
+- **品牌標示**：設定頁版本號下方加上「Powered by Dreamsworld」。
+- **修正：關掉檔案總管後跳出「已複製」**：在 Windows 複製檔案後關掉檔案總管（或其他 App），系統會把剪貼簿重新寫一次，CopyC 以前會當成又複製了一次，跳出「已複製」甚至「重複複製」的提示。現在內容沒變、又不是前景 App 寫入時就不再提示。
 
 ## 2.1.2 新功能
 
@@ -123,6 +161,7 @@ Copy 的發音很像馬來語的 **Kopi**（咖啡），所以它叫 CopyC，也
 | Windows | [Microsoft Store](https://apps.microsoft.com/detail/9PGS1H8Z2N1P)（自動更新，商店會自動選 x64 或 ARM64） | Windows 10 / 11 |
 | macOS | [CopyC-macos-universal.dmg](https://github.com/Axiang1211/CopyC/releases/latest/download/CopyC-macos-universal.dmg) | macOS 11 以上，Apple Silicon 與 Intel 都可用 |
 | Android | Google Play 封閉測試中：[申請加入](https://forms.gle/ARTb5h1wf6FfARb48) | Android 8.0 以上 |
+| iPhone／iPad | TestFlight 公開測試：[加入測試](https://testflight.apple.com/join/Z8Hk2HtB)（先安裝 App Store 的「TestFlight」） | iOS／iPadOS 16 以上 |
 
 
 ### 安裝
@@ -254,7 +293,7 @@ Copy 的發音很像馬來語的 **Kopi**（咖啡），所以它叫 CopyC，也
 經由 Google Drive 傳的檔案保留 24 小時，對方在這段時間內按「下載」即可；超過 24 小時會自動刪除，對方會看到「已過期」，需要的話再傳一次。同一個 Wi-Fi 直接傳的檔案沒有這個限制。
 
 **同步需要什麼？**
-每台裝置都裝 CopyC（電腦版 1.1.0 以上），並用同一個 Google 帳號登入。支援 Windows、macOS 電腦之間同步；Android 版正在 Google Play 封閉測試中，可以[申請加入](https://forms.gle/ARTb5h1wf6FfARb48)。iPhone 版還在開發。
+每台裝置都裝 CopyC（電腦版 1.1.0 以上），並用同一個 Google 帳號登入。支援 Windows、macOS 電腦之間同步；Android 版正在 Google Play 封閉測試中，可以[申請加入](https://forms.gle/ARTb5h1wf6FfARb48)。iPhone／iPad 版正在 TestFlight 公開測試，可以[加入測試](https://testflight.apple.com/join/Z8Hk2HtB)。
 
 **另一台電腦沒收到？**
 確認兩台都已登入同一個 Google 帳號、「同步」頁顯示「即時同步已連線」。即時同步只送給當下開著的電腦；沒開機的那台，之後可以在「歷史紀錄」找到（「備份歷史紀錄」要開著）。
