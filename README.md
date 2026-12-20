@@ -8,7 +8,7 @@
   <a href="https://www.copyc.app.dreamsworld.top/">官網</a> ·
   <a href="https://github.com/Axiang1211/CopyC/releases/latest">下載最新版</a> ·
   <a href="https://apps.microsoft.com/detail/9PGS1H8Z2N1P">Microsoft Store</a> ·
-  <a href="https://testflight.apple.com/join/Z8Hk2HtB">iPhone／iPad 測試版</a> ·
+  <a href="https://apps.apple.com/app/copyc/id6846748570">App Store（iPhone／iPad）</a> ·
   <a href="https://github.com/Axiang1211/CopyC/issues">回報問題</a> ·
   <a href="https://www.copyc.app.dreamsworld.top/en/">English</a>
 </p>
@@ -19,18 +19,20 @@
 
 Copy 的發音很像馬來語的 **Kopi**（咖啡），所以它叫 CopyC，也是一杯在你需要時回應你的咖啡。
 
-> **認明官方下載管道**：CopyC 沒有「啟用碼」，也不會透過其他人代售。如果有人在以下管道以外向你收費，或要你付款才能下載，那都不是我們，請不要付款。Windows 版請只從 [Microsoft Store](https://apps.microsoft.com/detail/9PGS1H8Z2N1P) 安裝；Mac 版請從[官網](https://www.copyc.app.dreamsworld.top/)或本頁的 [Releases](https://github.com/Axiang1211/CopyC/releases/latest) 下載；iPhone／iPad 測試版只透過 Apple 的 [TestFlight](https://testflight.apple.com/join/Z8Hk2HtB) 安裝。
+> **認明官方下載管道**：CopyC 沒有「啟用碼」，也不會透過其他人代售。如果有人在以下管道以外向你收費，或要你付款才能下載，那都不是我們，請不要付款。Windows 版請只從 [Microsoft Store](https://apps.microsoft.com/detail/9PGS1H8Z2N1P) 安裝；Mac 版請從[官網](https://www.copyc.app.dreamsworld.top/)或本頁的 [Releases](https://github.com/Axiang1211/CopyC/releases/latest) 下載；iPhone／iPad 正式版請從 [App Store](https://apps.apple.com/app/copyc/id6846748570) 安裝；想試用測試版，可另行[加入 TestFlight](https://testflight.apple.com/join/Z8Hk2HtB)。
 
-## iPhone／iPad 版測試中
+## iPhone／iPad 下載與測試
 
-CopyC 的 iPhone／iPad 版正在 TestFlight 公開測試：先在 App Store 安裝「TestFlight」，再[加入測試](https://testflight.apple.com/join/Z8Hk2HtB)。
+正式版已上架：[在 App Store 下載 CopyC](https://apps.apple.com/app/copyc/id6846748570)。想體驗測試版，可先安裝 Apple 的「TestFlight」，再[加入公開測試](https://testflight.apple.com/join/Z8Hk2HtB)。
+
+以下為 iPhone／iPad 版的功能說明，部分功能可能先在測試版提供：
 
 - **共用剪貼簿**：電腦、Android、iPhone、iPad 之間互通。其他裝置複製的文字，打開 CopyC 就放進這台的剪貼簿；這台複製的內容，按「把剪貼簿傳到其他裝置」就會傳到你所有的裝置。
 - **推播通知**：CopyC 沒開著時，其他裝置複製的內容會用通知告訴你（內容加密），點開就複製進來。
 - **互傳檔案與照片**：在「檔案」分頁選照片或檔案傳給其他裝置。傳給 Windows、Android 時，iPhone 拍的 HEIC、DNG 照片會自動轉成 JPG 或 PNG，對方直接就能打開（可以在設定關閉或改格式）。
 - **用 Google 或 Apple 登入**：和電腦版、Android 版同一個帳號。
 - **iPad 專屬版面**：和電腦版一樣的左側邊欄，橫向時分成兩欄。
-- **會員方案**：在 App Store 訂閱 Plus 或 Pro。測試期間的訂閱走測試環境，不會扣款。
+- **會員方案**：正式版的 Plus／Pro 訂閱由 App Store 依畫面顯示的價格收費。TestFlight 的測試訂閱不會扣款。
 - 藍牙互傳與「分享」選單會在之後的版本加入。
 
 ## 2.1.6 修正（電腦版）
@@ -161,7 +163,7 @@ CopyC 的 iPhone／iPad 版正在 TestFlight 公開測試：先在 App Store 安
 | Windows | [Microsoft Store](https://apps.microsoft.com/detail/9PGS1H8Z2N1P)（自動更新，商店會自動選 x64 或 ARM64） | Windows 10 / 11 |
 | macOS | [CopyC-macos-universal.dmg](https://github.com/Axiang1211/CopyC/releases/latest/download/CopyC-macos-universal.dmg) | macOS 11 以上，Apple Silicon 與 Intel 都可用 |
 | Android | Google Play 封閉測試中：[申請加入](https://forms.gle/ARTb5h1wf6FfARb48) | Android 8.0 以上 |
-| iPhone／iPad | TestFlight 公開測試：[加入測試](https://testflight.apple.com/join/Z8Hk2HtB)（先安裝 App Store 的「TestFlight」） | iOS／iPadOS 16 以上 |
+| iPhone／iPad | [App Store 正式版](https://apps.apple.com/app/copyc/id6846748570)；如需測試，可另行[加入 TestFlight](https://testflight.apple.com/join/Z8Hk2HtB) | iOS／iPadOS 16 以上 |
 
 
 ### 安裝
@@ -293,7 +295,7 @@ CopyC 的 iPhone／iPad 版正在 TestFlight 公開測試：先在 App Store 安
 經由 Google Drive 傳的檔案保留 24 小時，對方在這段時間內按「下載」即可；超過 24 小時會自動刪除，對方會看到「已過期」，需要的話再傳一次。同一個 Wi-Fi 直接傳的檔案沒有這個限制。
 
 **同步需要什麼？**
-每台裝置都裝 CopyC（電腦版 1.1.0 以上），並用同一個 Google 帳號登入。支援 Windows、macOS 電腦之間同步；Android 版正在 Google Play 封閉測試中，可以[申請加入](https://forms.gle/ARTb5h1wf6FfARb48)。iPhone／iPad 版正在 TestFlight 公開測試，可以[加入測試](https://testflight.apple.com/join/Z8Hk2HtB)。
+每台裝置都裝 CopyC（電腦版 1.1.0 以上），並用同一個 Google 帳號登入。支援 Windows、macOS 電腦之間同步；Android 版正在 Google Play 封閉測試中，可以[申請加入](https://forms.gle/ARTb5h1wf6FfARb48)。iPhone／iPad 可從 [App Store](https://apps.apple.com/app/copyc/id6846748570) 安裝正式版；測試版可另行[加入 TestFlight](https://testflight.apple.com/join/Z8Hk2HtB)。
 
 **另一台電腦沒收到？**
 確認兩台都已登入同一個 Google 帳號、「同步」頁顯示「即時同步已連線」。即時同步只送給當下開著的電腦；沒開機的那台，之後可以在「歷史紀錄」找到（「備份歷史紀錄」要開著）。
@@ -308,7 +310,7 @@ CopyC 的 iPhone／iPad 版正在 TestFlight 公開測試：先在 App Store 安
 提示不會攔截滑鼠點擊，可以直接點穿。也可以在右鍵選單改到游標旁或螢幕角落，或者縮短停留時間。
 
 **有人跟我收費，說要賣 CopyC 或「啟用碼」？**
-那不是我們。CopyC 沒有「啟用碼」，也不會透過其他人代售，請不要付款，並從官網、GitHub 或 Microsoft Store 重新下載正版。
+那不是我們。CopyC 沒有「啟用碼」，也不會透過其他人代售，請不要付款，並從上方的[官方下載管道](#下載)重新下載正版。
 
 **有問題或建議？**
 歡迎到 [GitHub Issues](https://github.com/Axiang1211/CopyC/issues) 留言。
